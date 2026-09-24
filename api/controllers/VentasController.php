@@ -148,7 +148,14 @@ class VentasController {
      *   pagos             array   (requerido si mixto) [{tipo, monto}, ...]
      */
     public function confirmarPresupuesto(int $id): void {
-        Auth::requireLogin();
+        // Sin chequeo extra a propósito: Auth::requireLogin() no existe (era
+        // un método inventado que nunca se implementó — el 500 real que veía
+        // el cliente era "Call to undefined method Auth::requireLogin()",
+        // un \Error, no un \Exception, por eso el catch(Exception) de este
+        // mismo método nunca lo agarraba y llegaba crudo al handler genérico
+        // de index.php). El gate global de index.php ya exige sesión válida
+        // para cualquier ruta no pública — mismo criterio que crear() (línea
+        // ~715), que tampoco tiene ningún Auth::require*() propio.
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
 
         $tipo_nuevo    = $body['tipo_comprobante'] ?? null;
