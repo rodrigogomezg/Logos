@@ -7,8 +7,10 @@
 
 	type Vista = 'resumen' | 'tendencia' | 'abc' | 'clientes' | 'margen';
 	type Grupo = { grupo: string; ventas: number; ganancia: number; margen_pct: number };
-	type Kpis = { ventas: number; costo: number; ganancia: number; margen_pct: number };
-	type TendenciaFila = { mes: string; ventas: number; costo: number; ganancia: number; margen_pct: number };
+	// gastos / ganancia_neta / margen_neto_pct: solo llegan en la vista Resumen y con
+	// permiso de costos Y de gastos (Gastos::puedeVerNeta() en el backend).
+	type Kpis = { ventas: number; costo: number; ganancia: number; margen_pct: number; gastos?: number; ganancia_neta?: number; margen_neto_pct?: number };
+	type TendenciaFila = { mes: string; ventas: number; costo: number; ganancia: number; margen_pct: number; gastos?: number; ganancia_neta?: number };
 	type ProductoAbc = { codigo: string; nombre: string; categoria: string; proveedor: string; cantidad: number; ventas: number; costo: number; ganancia: number; margen_pct: number; clase_abc: 'A' | 'B' | 'C'; pct_ganancia_acum: number };
 	type ClienteFila = { nombre: string; operaciones: number; ventas: number; costo: number; ganancia: number; margen_pct: number; pct_ganancia: number };
 	type ProductoMargen = { codigo: string; nombre: string; categoria: string; proveedor: string; costo_actual: number; precio_venta: number; margen_pct: number; stock_actual: number };
@@ -155,7 +157,10 @@
 			datasets: [
 				{ label: 'Ventas', data: tendencia.map((r) => r.ventas), backgroundColor: '#163B6699', borderRadius: 3 },
 				{ label: 'Costo', data: tendencia.map((r) => r.costo), backgroundColor: '#E74C3C99', borderRadius: 3 },
-				{ label: 'Ganancia', data: tendencia.map((r) => r.ganancia), backgroundColor: '#27AE6099', borderRadius: 3 }
+				{ label: 'Ganancia', data: tendencia.map((r) => r.ganancia), backgroundColor: '#27AE6099', borderRadius: 3 },
+				...(tendencia.some((r) => r.ganancia_neta !== undefined)
+					? [{ label: 'Ganancia neta', data: tendencia.map((r) => r.ganancia_neta ?? r.ganancia), backgroundColor: '#163B66', borderRadius: 3 }]
+					: [])
 			]
 		},
 		options: {
@@ -271,6 +276,10 @@
 			<div class="kcard"><span class="klbl">Costo</span><span class="kval">{pesos(kpis.costo, true)}</span></div>
 			<div class="kcard"><span class="klbl">Ganancia bruta</span><span class="kval g">{pesos(kpis.ganancia, true)}</span></div>
 			<div class="kcard"><span class="klbl">Margen</span><span class="kval g">{kpis.margen_pct}%</span><span class="kdtl">sobre ventas</span></div>
+			{#if kpis.ganancia_neta !== undefined}
+				<div class="kcard"><span class="klbl">Gastos</span><span class="kval r">{pesos(kpis.gastos ?? 0, true)}</span><span class="kdtl">Servicios y gastos</span></div>
+				<div class="kcard"><span class="klbl">Ganancia neta</span><span class="kval {kpis.ganancia_neta >= 0 ? 'g' : 'r'}">{pesos(kpis.ganancia_neta, true)}</span><span class="kdtl">Margen neto {kpis.margen_neto_pct ?? 0}%</span></div>
+			{/if}
 		</div>
 	{/if}
 
@@ -587,7 +596,9 @@
 	}
 	.kpis-row {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		/* auto-fit: 4 tarjetas como siempre; la vista Resumen suma gastos y ganancia
+		   neta (6) con permiso — con repeat(4, 1fr) fijo se apilaban mal. */
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 		gap: 10px;
 		flex-shrink: 0;
 	}
@@ -616,6 +627,9 @@
 	}
 	.kval.g {
 		color: var(--neo-success);
+	}
+	.kval.r {
+		color: var(--neo-danger);
 	}
 	.kdtl {
 		font-size: 10px;

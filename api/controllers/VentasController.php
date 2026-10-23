@@ -627,7 +627,14 @@ class VentasController {
         return 0.0;
     }
 
-    public function listar(): void {
+    /**
+     * Filtros compartidos por el listado (listar) y por el resumen mensual
+     * (resumenMensual): un único lugar que arma el WHERE a partir de $_GET,
+     * así los totales por mes siempre corresponden a las mismas ventas que
+     * muestra la lista. Devuelve [$where, $params]; la consulta que lo use
+     * necesita el alias `v` (ventas) y `c` (clientes, para el filtro `q`).
+     */
+    private function filtrosListado(): array {
         $where  = ['1=1'];
         $params = [];
 
@@ -647,8 +654,6 @@ class VentasController {
         $q                = trim($_GET['q']            ?? '');
         $monto_min        = isset($_GET['monto_min']) && is_numeric($_GET['monto_min']) ? (float)$_GET['monto_min'] : null;
         $monto_max        = isset($_GET['monto_max']) && is_numeric($_GET['monto_max']) ? (float)$_GET['monto_max'] : null;
-        $limit            = min((int)($_GET['limit']  ?? 50), 500);
-        $offset           = max((int)($_GET['offset'] ?? 0),  0);
         $mostrar_anuladas    = !empty($_GET['mostrar_anuladas']);
         $excluir_presupuestos = !empty($_GET['excluir_presupuestos']);
 
@@ -680,6 +685,52 @@ class VentasController {
             $where[] = '(c.nombre LIKE ? OR LPAD(v.id,8,"0") LIKE ? OR CAST(FLOOR(v.total) AS CHAR) LIKE ?)';
             $params[] = $like; $params[] = $like; $params[] = $like;
         }
+
+        return [$where, $params];
+    }
+
+    /**
+     * GET /ventas/resumen-mensual — total y cantidad por mes con los mismos
+     * filtros que el listado. El listado corta en 500 filas, así que en una
+     * vista anual agrupar por mes en el navegador daría totales incompletos
+     * (y en silencio): el total del mes se calcula acá, sobre todas las
+     * ventas que matchean, no sobre las filas que llegaron a la pantalla.
+     *
+     * `total` es lo facturado neto del mes: excluye anuladas y presupuestos
+     * (no son operaciones cobradas) y RESTA las notas de crédito. `cantidad`
+     * cuenta todas las filas que muestra la lista (misma base que el listado).
+     */
+    public function resumenMensual(): void {
+        [$where, $params] = $this->filtrosListado();
+
+        $stmt = DB::get()->prepare("
+            SELECT DATE_FORMAT(v.fecha, '%Y-%m') AS mes,
+                   COUNT(*) AS cantidad,
+                   COALESCE(SUM(CASE
+                       WHEN v.estado = 'anulado' OR v.tipo_comprobante = 'PRESUPUESTO' THEN 0
+                       WHEN v.tipo_comprobante LIKE 'NC%' THEN -v.total
+                       ELSE v.total
+                   END), 0) AS total
+            FROM ventas v
+            LEFT JOIN clientes c ON c.id = v.cliente_id
+            WHERE " . implode(' AND ', $where) . "
+            GROUP BY mes
+            ORDER BY mes DESC
+        ");
+        $stmt->execute($params);
+        $filas = array_map(fn($r) => [
+            'mes'      => $r['mes'],
+            'cantidad' => (int)$r['cantidad'],
+            'total'    => (float)$r['total'],
+        ], $stmt->fetchAll());
+
+        json(200, $filas);
+    }
+
+    public function listar(): void {
+        [$where, $params] = $this->filtrosListado();
+        $limit  = min((int)($_GET['limit']  ?? 50), 500);
+        $offset = max((int)($_GET['offset'] ?? 0),  0);
 
         $params[] = $limit;
         $params[] = $offset;
@@ -1853,6 +1904,7 @@ class VentasController {
     }
 
     public function dashboard(): void {
+        require_once __DIR__ . '/../helpers/Gastos.php';
         $fecha_desde = $_GET['desde'] ?? date('Y-m-01');
         $fecha_hasta = $_GET['hasta'] ?? date('Y-m-d');
         $caja_id     = isset($_GET['caja_id']) && is_numeric($_GET['caja_id']) ? (int)$_GET['caja_id'] : null;
@@ -1959,6 +2011,22 @@ class VentasController {
                 'total' => (float)$r['total'],
             ], $mediosPago),
         ];
+
+        // Ganancia real: bruta − gastos del período (Servicios y gastos). Solo
+        // con permiso de costos Y de gastos. Con el filtro por caja activo solo
+        // cuentan los gastos que salieron de esa caja (los "de afuera" no se
+        // pueden atribuir a una caja).
+        if (Gastos::puedeVerNeta()) {
+            $gastosTotal = Gastos::total($fecha_desde, $fecha_hasta, $caja_id);
+            $out['gastos_total']         = round($gastosTotal, 2);
+            $out['ganancia_neta']        = round($ganancia - $gastosTotal, 2);
+            $out['margen_neto_pct']      = $tV > 0 ? round(($ganancia - $gastosTotal) / $tV * 100, 1) : 0;
+            $out['gastos_por_categoria'] = Gastos::porCategoria($fecha_desde, $fecha_hasta, $caja_id);
+            $out['gastos_por_dia']       = array_map(
+                fn($dia, $total) => ['dia' => $dia, 'total' => round($total, 2)],
+                array_keys($gp = Gastos::porDia($fecha_desde, $fecha_hasta, $caja_id)), array_values($gp)
+            );
+        }
 
         // Un solo día: desglose por hora (para la vista "Hoy" del dashboard)
         if ($fecha_desde === $fecha_hasta) {

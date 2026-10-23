@@ -90,7 +90,7 @@ class RentabilidadController {
             $por_proveedor[] = $filaEnvio;
         }
 
-        json(200, [
+        $out = [
             'desde'          => $desde,
             'hasta'          => $hasta,
             'ventas'         => round($ventas,   2),
@@ -99,7 +99,19 @@ class RentabilidadController {
             'margen_pct'     => $ventas > 0 ? round($ganancia / $ventas * 100, 1) : 0,
             'por_categoria'  => $por_categoria,
             'por_proveedor'  => $por_proveedor,
-        ]);
+        ];
+
+        // Ganancia real (bruta − gastos del período). Solo con permiso de gastos
+        // además del de costos que ya exige esta pantalla.
+        require_once __DIR__ . '/../helpers/Gastos.php';
+        if (Gastos::puedeVerNeta()) {
+            $gastos = Gastos::total($desde, $hasta);
+            $out['gastos']          = round($gastos, 2);
+            $out['ganancia_neta']   = round($ganancia - $gastos, 2);
+            $out['margen_neto_pct'] = $ventas > 0 ? round(($ganancia - $gastos) / $ventas * 100, 1) : 0;
+        }
+
+        json(200, $out);
     }
 
     public function tendencia(): void {
@@ -131,17 +143,41 @@ class RentabilidadController {
         $stmtE->execute([$meses]);
         $envioPorMes = array_column($stmtE->fetchAll(), 'envio', 'mes');
 
-        $rows = array_map(function ($r) use ($envioPorMes) {
+        require_once __DIR__ . '/../helpers/Gastos.php';
+        $conGastos   = Gastos::puedeVerNeta();
+        $gastosPorMes = $conGastos ? Gastos::porMes($meses) : [];
+
+        $rows = array_map(function ($r) use ($envioPorMes, $conGastos, $gastosPorMes) {
             $v = (float)$r['ventas'] + (float)($envioPorMes[$r['mes']] ?? 0);
             $c = (float)$r['costo'];
-            return [
+            $fila = [
                 'mes'        => $r['mes'],
                 'ventas'     => round($v, 2),
                 'costo'      => round($c, 2),
                 'ganancia'   => round($v - $c, 2),
                 'margen_pct' => $v > 0 ? round(($v - $c) / $v * 100, 1) : 0,
             ];
+            if ($conGastos) {
+                $g = (float)($gastosPorMes[$r['mes']] ?? 0);
+                $fila['gastos']        = round($g, 2);
+                $fila['ganancia_neta'] = round($v - $c - $g, 2);
+            }
+            return $fila;
         }, $items);
+
+        // Un mes con gastos pero sin ventas también tiene que aparecer (con
+        // ganancia neta negativa) — si no, esa pérdida queda escondida.
+        if ($conGastos) {
+            $presentes = array_column($rows, 'mes');
+            foreach ($gastosPorMes as $mes => $g) {
+                if (in_array($mes, $presentes, true) || $g <= 0) continue;
+                $rows[] = [
+                    'mes' => $mes, 'ventas' => 0.0, 'costo' => 0.0, 'ganancia' => 0.0, 'margen_pct' => 0,
+                    'gastos' => round($g, 2), 'ganancia_neta' => round(-$g, 2),
+                ];
+            }
+            usort($rows, fn($a, $b) => strcmp($a['mes'], $b['mes']));
+        }
 
         json(200, ['meses' => $meses, 'datos' => $rows]);
     }

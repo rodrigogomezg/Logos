@@ -28,6 +28,10 @@ final class BackupTablas {
         'devoluciones', 'devolucion_items',
         'notas_envio', 'nota_envio_items',
         'cheques', 'mp_pagos', 'escalas_precio',
+        // gastos sí (movimientos del negocio); gasto_categorias NO — es catálogo
+        // de configuración, igual que rubros/marcas (ver nota de arriba): un
+        // restore liviano es sobre la misma instalación, esas filas ya están.
+        'gastos',
     ];
 
     /**

@@ -393,7 +393,7 @@ class ConfiguracionController {
         $tablas = [
             'venta_pagos', 'venta_items', 'ventas', 'compra_items', 'compras',
             'movimientos_stock', 'cuenta_corriente_movimientos', 'cc_asignaciones',
-            'caja_movimientos', 'caja_turnos',
+            'gastos', 'caja_movimientos', 'caja_turnos',
             'productos_import_detalle', 'productos_import_lotes', 'productos_import_plantillas',
             'productos', 'clientes', 'proveedores', 'vendedores', 'cajas', 'usuarios', 'configuracion',
         ];

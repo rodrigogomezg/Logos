@@ -18,6 +18,7 @@ class Auth {
         'log',              // bitácora de acciones
         'cajas_todas',          // operar/filtrar cualquier caja
         'gestionar_vendedores', // crear/editar/desactivar vendedores y ver reportes
+        'gastos',               // pantalla Servicios y gastos: registrar, ver y anular gastos
     ];
 
     private static ?array $usuario = null;

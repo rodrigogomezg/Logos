@@ -10,6 +10,8 @@
 	import { cajaOperativaId } from '$lib/operativa';
 	import { setTourSteps, type TourStep } from '$lib/tour';
 	import { fmtFechaCorta } from '$lib/fecha';
+	import { clickFuera } from '$lib/click-fuera';
+	import { leerJSON, guardarJSON } from '$lib/storage';
 
 	type Pago = { tipo: string; monto: number };
 	type Venta = {
@@ -62,6 +64,11 @@
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 	}
 	const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+	const MESES_LARGO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+	/** "2026-10" → "Octubre 2026" */
+	function lblMes(clave: string): string {
+		return `${MESES_LARGO[Number(clave.slice(5, 7)) - 1] ?? clave.slice(5, 7)} ${clave.slice(0, 4)}`;
+	}
 	const TIPO_PAGO_LBL: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', cc: 'Cta. Corriente', tarjeta: 'Tarjeta', cheque: 'Cheque', mixto: 'Mixto', mercado_pago: 'Mercado Pago' };
 	function lblTipoPago(v: string | null): string {
 		return v ? (TIPO_PAGO_LBL[v] ?? v) : '—';
@@ -112,7 +119,7 @@
 	let fMontoMax = $state('');
 	let fMostrarAnuladas = $state(false);
 	let fSinCae = $state(false);
-	let fGrupo = $state<'' | 'cliente' | 'tipo'>('cliente');
+	let fGrupo = $state<'' | 'cliente' | 'tipo' | 'mes'>('cliente');
 	let mesesVisible = $state(false);
 	let mesesAnio = $state(0);
 	let mesActivo = $state<number | null>(null);
@@ -177,6 +184,42 @@
 		buscar();
 	}
 
+	// Recordar el último período elegido (en vez de volver siempre a "Hoy").
+	// Solo se guarda desde una acción del usuario (combo, chip de mes, rango
+	// manual) — NO desde setPeriodo() en sí, que también llama el tour guiado
+	// y no debe pisar la preferencia real. Los períodos relativos (hoy / esta
+	// semana / este mes) se guardan por nombre y se recalculan al abrir, así
+	// "Este mes" sigue siendo el mes en curso aunque pase el tiempo.
+	const CLAVE_PERIODO = 'logos_ventas_periodo';
+	type PeriodoGuardado = { tipo: string; mes?: number | null; anio?: number; desde?: string; hasta?: string };
+	function guardarPeriodo() {
+		if (pcSelect === 'manual') guardarJSON(CLAVE_PERIODO, { tipo: 'manual', desde: fDesde, hasta: fHasta });
+		else if (pcSelect === 'anio') guardarJSON(CLAVE_PERIODO, { tipo: 'anio', mes: mesActivo, anio: mesesAnio });
+		else if (pcSelect === 'hoy' || pcSelect === 'semana' || pcSelect === 'mes') guardarJSON(CLAVE_PERIODO, { tipo: pcSelect });
+	}
+	function restaurarPeriodo() {
+		const p = leerJSON<PeriodoGuardado>(CLAVE_PERIODO);
+		const esFecha = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+		if (p?.tipo === 'manual' && esFecha(p.desde) && esFecha(p.hasta) && p.desde <= p.hasta) {
+			fDesde = p.desde;
+			fHasta = p.hasta;
+			pcSelect = 'manual';
+			pcSelectConfirmado = 'manual';
+			mesesVisible = false;
+			buscar();
+		} else if (p?.tipo === 'anio') {
+			// Un mes puntual solo se restaura dentro del mismo año: el chip de un
+			// año anterior ya no existe en la tira (siempre muestra el año en curso).
+			const anioActual = new Date().getFullYear();
+			if (typeof p.mes === 'number' && p.anio === anioActual && p.mes >= 0 && p.mes <= mesLimite(anioActual)) setPeriodo({ mes: p.mes });
+			else setPeriodo('anio');
+		} else if (p?.tipo === 'semana' || p?.tipo === 'mes') {
+			setPeriodo(p.tipo);
+		} else {
+			setPeriodo('hoy');
+		}
+	}
+
 	function abrirRangoManual() {
 		rmDesde = fDesde || fmtDate(new Date());
 		rmHasta = fHasta || fmtDate(new Date());
@@ -197,6 +240,7 @@
 		pcSelectConfirmado = 'manual';
 		mesesVisible = false;
 		rangoModalAbierto = false;
+		guardarPeriodo();
 		buscar();
 	}
 	function cancelarRangoManual() {
@@ -277,10 +321,10 @@
 	let countLabel = $state('');
 	let tablaError = $state('');
 
-	async function buscar() {
-		deseleccionar();
-		buscando = true;
-		const params = new URLSearchParams({ limit: '500' });
+	// Filtros de la búsqueda actual, sin paginado — los comparten el listado y el
+	// resumen mensual (el backend arma ambos con el mismo WHERE).
+	function paramsFiltros(): URLSearchParams {
+		const params = new URLSearchParams();
 		if (fDesde) params.set('fecha_desde', fDesde);
 		if (fHasta) params.set('fecha_hasta', fHasta);
 		if (fTipo) params.set('tipo', fTipo);
@@ -292,6 +336,30 @@
 		if (fSinCae) params.set('sin_cae', '1');
 		if (fSucursal) params.set('sucursal_id', fSucursal);
 		if (fVendedor) params.set('vendedor_id', fVendedor);
+		return params;
+	}
+
+	// Total y cantidad por mes calculados en el servidor sobre TODAS las ventas
+	// del filtro — el listado corta en 500 filas y sumar en el navegador daría
+	// totales de mes incompletos en una vista anual.
+	let resumenMensual = $state<{ mes: string; cantidad: number; total: number }[]>([]);
+	async function cargarResumenMensual() {
+		try {
+			const r = await api(`/ventas/resumen-mensual?${paramsFiltros()}`);
+			const d = await r.json();
+			resumenMensual = Array.isArray(d) ? d : [];
+		} catch {
+			resumenMensual = []; // sin resumen: el agrupado cae a sumar las filas cargadas
+		}
+	}
+
+	async function buscar() {
+		deseleccionar();
+		buscando = true;
+		resumenMensual = [];
+		const params = paramsFiltros();
+		params.set('limit', '500');
+		if (fGrupo === 'mes') cargarResumenMensual();
 
 		tablaError = '';
 		try {
@@ -311,9 +379,39 @@
 	}
 
 	// ── Agrupado / render ────────────────────────────────────────
-	type Grupo = { key: string; filas: Venta[]; total: number };
+	// `cantidad` es el total real de ventas del grupo; puede ser mayor que
+	// filas.length cuando el listado se cortó en 500 (solo pasa agrupando por mes,
+	// que trae sus totales del servidor).
+	type Grupo = { key: string; etiqueta: string; filas: Venta[]; total: number; cantidad: number };
+
+	// Mismo criterio que el resumen mensual del backend: lo facturado neto no
+	// cuenta anuladas ni presupuestos y resta las notas de crédito.
+	function aporteAlMes(v: Venta): number {
+		if (v.estado === 'anulado' || v.tipo_comprobante === 'PRESUPUESTO') return 0;
+		return (v.tipo_comprobante ?? '').startsWith('NC') ? -Number(v.total) : Number(v.total);
+	}
+
 	const grupos = $derived.by((): Grupo[] | null => {
 		if (!fGrupo) return null;
+
+		if (fGrupo === 'mes') {
+			const porMes = new Map<string, Venta[]>();
+			for (const v of resultadosActuales) {
+				const k = v.fecha.slice(0, 7); // 'YYYY-MM' — sin pasar por Date (ver $lib/fecha)
+				if (!porMes.has(k)) porMes.set(k, []);
+				porMes.get(k)!.push(v);
+			}
+			// Con el resumen del servidor se listan TODOS los meses del filtro (incluso
+			// uno cuyas filas quedaron fuera de las 500 cargadas) y el total es el real.
+			// Sin resumen (todavía cargando o falló) se agrupa con lo que hay cargado.
+			const meses = resumenMensual.length
+				? resumenMensual
+				: [...porMes.entries()].map(([mes, filas]) => ({ mes, cantidad: filas.length, total: filas.reduce((s, v) => s + aporteAlMes(v), 0) }));
+			return meses
+				.map((m) => ({ key: m.mes, etiqueta: lblMes(m.mes), filas: porMes.get(m.mes) ?? [], total: m.total, cantidad: m.cantidad }))
+				.sort((a, b) => b.key.localeCompare(a.key));
+		}
+
 		const clave = fGrupo === 'cliente' ? (v: Venta) => v.cliente_nombre ?? '— Consumidor final —' : (v: Venta) => v.tipo_comprobante ?? '—';
 		const mapa = new Map<string, Venta[]>();
 		for (const v of resultadosActuales) {
@@ -322,7 +420,7 @@
 			mapa.get(k)!.push(v);
 		}
 		return [...mapa.entries()]
-			.map(([key, filas]) => ({ key, filas, total: filas.reduce((s, v) => s + Number(v.total), 0) }))
+			.map(([key, filas]) => ({ key, etiqueta: key, filas, total: filas.reduce((s, v) => s + Number(v.total), 0), cantidad: filas.length }))
 			.sort((a, b) => b.total - a.total);
 	});
 
@@ -1589,7 +1687,7 @@
 				// no clickeable y nunca selecciona nada.
 				try {
 					const tr = (await waitFor(
-						'.tabla-wrap tbody tr:not(.grupo-header-row):not(.grupo-sep)'
+						'.tabla-wrap tbody tr:not(.grupo-header-row):not(.grupo-sep):not(.grupo-nota)'
 					)) as HTMLElement;
 					tr.click();
 					await delay(200);
@@ -1716,7 +1814,7 @@
 		initSucursalFiltro();
 		initVendedorFiltro();
 		cargarIntegConfig();
-		setPeriodo('hoy');
+		restaurarPeriodo();
 		setTourSteps('ventas', TOUR_STEPS);
 	});
 </script>
@@ -1752,7 +1850,10 @@
 		bind:value={pcSelect}
 		onchange={() => {
 			if (pcSelect === 'manual') abrirRangoManual();
-			else if (pcSelect) setPeriodo(pcSelect as 'hoy' | 'semana' | 'mes' | 'anio');
+			else if (pcSelect) {
+				setPeriodo(pcSelect as 'hoy' | 'semana' | 'mes' | 'anio');
+				guardarPeriodo();
+			}
 		}}
 	>
 		<option value="hoy">Hoy</option>
@@ -1814,17 +1915,18 @@
 		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10" /><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14" /></svg>
 	</button>
 
-	<div class="fbar-more-wrap">
+	<div class="fbar-more-wrap" use:clickFuera={() => (morePanelVisible = false)}>
 		<button class="fbar-btn fbar-btn-more" class:activo={morePanelVisible} title="Más opciones" onclick={(e) => { e.stopPropagation(); morePanelVisible = !morePanelVisible; }}>
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="19" r="1" fill="currentColor" /></svg>
 		</button>
 		{#if morePanelVisible}
 			<div class="fbar-more-panel visible">
 				<label class="fbar-more-label" for="f-grupo-sel">Agrupar</label>
-				<select id="f-grupo-sel" class="fbar-more-ctrl" bind:value={fGrupo}>
+				<select id="f-grupo-sel" class="fbar-more-ctrl" bind:value={fGrupo} onchange={() => fGrupo === 'mes' && cargarResumenMensual()}>
 					<option value="">Sin agrupar</option>
 					<option value="cliente">Por cliente</option>
 					<option value="tipo">Por tipo</option>
+					<option value="mes">Por mes</option>
 				</select>
 				<div class="fbar-more-sep"></div>
 				<label class="fbar-chk fbar-more-chk" title="Mostrar ventas anuladas">
@@ -1869,7 +1971,11 @@
 	<div class="meses-strip visible">
 		<span class="mes-sep">{mesesAnio} /</span>
 		{#each MESES as nm, i (i)}
-			<button class="mes-chip" class:activo={mesActivo === i} class:futuro={i > mesLimite(mesesAnio)} onclick={() => i <= mesLimite(mesesAnio) && setPeriodo({ mes: i })}>{nm}</button>
+			<button class="mes-chip" class:activo={mesActivo === i} class:futuro={i > mesLimite(mesesAnio)} onclick={() => {
+				if (i > mesLimite(mesesAnio)) return;
+				setPeriodo({ mes: i });
+				guardarPeriodo();
+			}}>{nm}</button>
 		{/each}
 	</div>
 {/if}
@@ -1942,7 +2048,7 @@
 				onclick={accionModificarRapido}
 				><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>Editar</button
 			>
-			<div class="comp-dd-wrap">
+			<div class="comp-dd-wrap" use:clickFuera={() => (compDdVisible = false)}>
 				<button class="selec-btn sbtn-ghost" data-tour="comp-dd" onclick={(e) => { e.stopPropagation(); compDdVisible = !compDdVisible; }}
 					><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg
 					>Comprobante<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="opacity:.6"><polyline points="6 9 12 15 18 9" /></svg></button
@@ -2057,7 +2163,10 @@
 			{#each grupos ?? [] as g, gi (g.key)}
 				<tbody>
 					{#if gi > 0}<tr class="grupo-sep"><td colspan="7"></td></tr>{/if}
-					<tr class="grupo-header-row"><td colspan="7"><span>{g.key}</span><span class="g-stats">{g.filas.length} venta{g.filas.length !== 1 ? 's' : ''}</span><span class="g-total">{fmt(g.total)}</span></td></tr>
+					<tr class="grupo-header-row"><td colspan="7"><span>{g.etiqueta}</span><span class="g-stats">{g.cantidad} venta{g.cantidad !== 1 ? 's' : ''}</span><span class="g-total" title={fGrupo === 'mes' ? 'Facturado neto del mes: sin anuladas ni presupuestos, restando notas de crédito' : ''}>{fmt(g.total)}</span></td></tr>
+						{#if g.filas.length < g.cantidad}
+							<tr class="grupo-nota"><td colspan="7">Se muestran {g.filas.length} de {g.cantidad} ventas de este mes (el listado carga hasta 500) — el total sí incluye todas. Acotá el período para verlas.</td></tr>
+						{/if}
 					{#each g.filas as v (v.id)}
 						{@const obs = v.observaciones ?? ''}
 						{@const obsCorta = obs.length > 38 ? obs.slice(0, 38) + '…' : obs}
@@ -2970,6 +3079,7 @@
 	  border-top: 1px solid var(--borde-fuerte); border-bottom: 1px solid var(--borde-fuerte);
 	  position: sticky; top: 38px;
 	}
+	.grupo-nota td { padding: 6px 14px; font-size: 11px; color: var(--neo-text-3); font-style: italic; background: var(--color-bg-alt); }
 	.g-stats { margin-left: 10px; font-size: 11px; color: var(--neo-text-3); font-weight: 500; text-transform: none; letter-spacing: 0; }
 	.g-total { float: right; color: var(--neo-text); font-weight: 700; text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 

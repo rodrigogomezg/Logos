@@ -1365,3 +1365,90 @@ copiado a `ProgramData\LogosPOS\logo_background.png`, y `licencia_estado`
 con un token y una verificación exitosa **propios y nuevos** (no arrastró
 nada de la PC origen) — el registro contra el Hub se resolvió solo, sin
 ninguna intervención manual.
+
+## Feature (23/10/2026): "Servicios y gastos" — gastos del negocio y ganancia neta
+
+Pedido de Rodrigo: registrar pagos de servicios, compras menores (comida) y
+gastos varios, elegir de dónde salió el dinero (caja o afuera), que lo de caja
+impacte en la caja del día y que el dashboard calcule la ganancia real.
+El menú "Reportes" pasó a llamarse **Mi Negocio** (la página interna
+"Reportes" conserva su nombre); la pantalla nueva es `/servicios`.
+
+- **Tablas** (`migrate/80_gasto_categorias.sql`, `81_gastos.sql`, una por
+  entidad): `gasto_categorias` (administrables, 7 de base, nunca se borran) y
+  `gastos` (con `sync_uuid` + trigger, patrón de `54_sync_uuid.sql`).
+- **Gasto "de caja"** crea un `retiro` en `caja_movimientos` del turno ABIERTO
+  (mismo mecanismo que las compras): el arqueo y el cierre lo descuentan solos
+  sin tocar `CajaTurnosController::breakdown()`. Sin turno abierto → 409 (se
+  puede cargar "de afuera"). El retiro se asienta en el turno de AHORA aunque la
+  fecha de pago sea anterior: un turno cerrado no se toca; `fecha` solo decide a
+  qué mes cuenta el gasto. **Gasto "de afuera"**: no toca la caja.
+- **El vínculo gasto↔retiro es `gastos.caja_movimiento_id`**, no un `LIKE` sobre
+  `motivo` (como hacen las compras). Consecuencias: anular el gasto borra
+  exactamente ese retiro; y `CajaMovimientosController::eliminar()` rechaza
+  (409) borrar suelto un retiro que pertenece a un gasto activo — si no, el
+  gasto quedaría "de caja" sin su retiro y arqueo y ganancia dejarían de coincidir.
+- **Anular** (`DELETE /gastos/{id}`) marca `estado='anulado'` (no borra la fila,
+  queda auditoría); con el turno del retiro ya cerrado se bloquea (409). No hay
+  "editar": se anula y se recarga (hay botón "Repetir" que precarga el formulario).
+- **Ganancia neta = ganancia bruta − gastos del período**, imputados por
+  `gastos.fecha` (fecha de PAGO). Vive en **tres** lugares que hay que mantener
+  alineados — `VentasController::dashboard()`, `RentabilidadController`
+  (`resumen` y `tendencia`) y `ReportesController::fetchResumenEjecutivo()` — y
+  los tres leen de un único helper, `api/helpers/Gastos.php`. Cualquier reporte
+  nuevo que calcule "ganancia" tiene que restar `Gastos::total()` por ahí.
+  `Gastos` es tolerante a fallos a propósito (devuelve 0 y loguea si la tabla
+  no existe): un reporte de ganancia no puede dejar de abrir por esta pantalla.
+- **Permiso nuevo `gastos`** (`Auth::PERMISOS`, tildable en Configuración →
+  Usuarios). Ver gastos/ganancia neta en los reportes exige **`gastos` Y
+  `costos`** (`Gastos::puedeVerNeta()`); sin ambos el backend directamente no
+  manda esos campos. Ojo: el Dashboard además exige `reportes` — un usuario con
+  solo `costos`+`gastos` recibe 403 ahí, no un dashboard sin gastos.
+- **Dashboard con filtro por caja**: solo cuentan los gastos de esa caja (los "de
+  afuera" no se pueden atribuir a ninguna).
+- **Rentabilidad → tendencia**: un mes con gastos pero SIN ventas igual aparece
+  (ganancia neta negativa); sin esto la pérdida quedaba escondida.
+- **Compras no cuentan como gasto**: la mercadería ya entra como costo
+  (`costo_unitario`); contarla de nuevo descontaría dos veces.
+- **Backups**: `gastos` entra en `BackupTablas::LIVIANO` y en el reset de
+  fábrica; `gasto_categorias` NO (catálogo de configuración, igual que rubros/marcas).
+- **Ruteo**: `/gastos/categorias/{id}` llega con el id en `$subAccion` (string),
+  no en `$id` — mismo caso que `/productos/{id}/escalas`.
+- **Fuera de esta versión (decidido)**: gastos recurrentes (solo el botón
+  "Repetir"), comprobante adjunto, e IVA crédito fiscal de un gasto con factura.
+
+### Gotchas de testing encontrados en esta tanda
+
+- **`tools/test_integracion.php` está desactualizada**: carga solo
+  `install/schema_limpio.sql`, que no tiene las migraciones recientes (ej. falta
+  `venta_items.nombre_manual`, migración 77), así que todo test que crea una
+  venta falla en cascada (26 de 61); además su seed choca con la sucursal 1 que
+  ya trae el schema (`Duplicate entry '1'`). Es preexistente. Para probar algo
+  real hay que armar una base descartable con schema + TODAS las migraciones
+  (`migrate/*.sql` en orden, con `mysql --force` como el runner) y apuntar el
+  servidor embebido con `LOGOS_DB_NAME/USER/PASS`.
+- La suite recrea el usuario `logos_test` con permisos solo sobre `logos_test`:
+  correrla le quita el acceso a cualquier otra base descartable que use ese usuario.
+- Para ver la SPA en el navegador de pruebas sin Apache: servidor embebido de PHP
+  en `127.0.0.1:80` **y** `[::1]:80` (el proxy de Vite resuelve `localhost` a IPv6
+  primero), con un router que atienda `/Logos/api/*` y sirva estáticos de `/Logos`.
+
+## Cambios menores (23/10/2026)
+
+- **CAE inmediato**: el POS le pide el CAE a ARCA en segundo plano apenas guarda
+  una factura (`pedirCaeEnSegundoPlano()`), sin esperar la respuesta; el timer de
+  90s y "Reintentar AFIP" siguen como red de seguridad. Esto abría una carrera
+  (pedido inmediato + timer sobre la misma venta → dos números en ARCA), así que
+  `AfipWs::facturar()` ahora **relee la venta adentro del lock** (CAE ya puesto →
+  lo devuelve; número en vuelo → lo reusa).
+- **Ventas**: agrupar por mes (totales calculados en el servidor,
+  `GET /ventas/resumen-mensual`, porque el listado corta en 500 filas), desplegables
+  que se cierran con un click directo afuera (`$lib/click-fuera.ts`: exige que el
+  botón se presione Y se suelte afuera — un arrastre no cuenta) y el período
+  elegido se recuerda (`logos_ventas_periodo`).
+- **CSS global que se filtraba**: `:global(.overlay .modal-head)` en el POS
+  (`flex-direction: column`) pisaba el encabezado de TODOS los modales de las otras
+  pantallas una vez visitado el POS (la X de cierre caía debajo del título). Ahora
+  es scoped. Convención: un `:global(...)` en una página de ruta afecta a toda la
+  app mientras la SPA siga abierta — usarlo solo con un selector que ninguna otra
+  pantalla pueda matchear.

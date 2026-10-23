@@ -74,6 +74,20 @@ class CajaMovimientosController {
             json(409, ['error' => 'No se puede eliminar un movimiento de un turno ya cerrado']);
         }
 
+        // Un retiro que corresponde a un gasto no se borra suelto: el gasto
+        // quedaría marcado "de caja" sin su retiro y la ganancia y el arqueo
+        // dejarían de coincidir. Se anula desde Servicios y gastos, que borra
+        // el retiro y el gasto juntos.
+        try {
+            $g = DB::get()->prepare("SELECT id FROM gastos WHERE caja_movimiento_id = ? AND estado = 'activo'");
+            $g->execute([$id]);
+            if ($g->fetch()) {
+                json(409, ['error' => 'Este retiro corresponde a un gasto. Anulalo desde Servicios y gastos.']);
+            }
+        } catch (\PDOException $e) {
+            // Tabla `gastos` inexistente (migración pendiente): no hay gasto que proteger.
+        }
+
         DB::get()->prepare("DELETE FROM caja_movimientos WHERE id = ?")->execute([$id]);
         json(200, ['ok' => true]);
     }

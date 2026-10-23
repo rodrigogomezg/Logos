@@ -88,7 +88,7 @@
 	let autoScrollDir = 0; // -1 arriba, 0 quieto, 1 abajo
 
 	let editandoVentaId = $state<number | null>(null);
-	let ultimaVentaData = $state<{ id: number; tipo_comprobante: string; numero: string; total: number } | null>(null);
+	let ultimaVentaData = $state<{ id: number; tipo_comprobante: string; numero: string; total: number; cae?: string } | null>(null);
 	let afipGuardActivo = $state(false);
 	let afipWarnMsg = $state('Este tipo de comprobante requiere cliente con CUIT registrado.');
 
@@ -816,6 +816,31 @@
 		}
 	}
 
+	// ── CAE inmediato ────────────────────────────────────────────────
+	// Apenas la venta queda guardada se le pide el CAE a ARCA SIN esperar la
+	// respuesta (la caja queda libre al instante, como desde el 14/08/2026).
+	// Si falla o ARCA tarda, no se pierde nada: el timer del shell
+	// (procesarPendientesAfip, cada 90s) y el botón "Reintentar AFIP" de
+	// Ventas siguen funcionando igual. AfipWs::facturar() serializa ambos
+	// caminos con un lock y relee la venta adentro, así que no hay riesgo de
+	// emitir dos números si coinciden.
+	function pedirCaeEnSegundoPlano(ventaId: number, tipoComprobante: string) {
+		if (!['FC A-ELECT', 'FC B-ELECT', 'FC C-ELECT'].includes(tipoComprobante)) return;
+		api(`/ventas/${ventaId}/facturar`, { method: 'POST' })
+			.then(async (r) => {
+				const d = await r.json().catch(() => ({}));
+				if (r.ok && d.cae) {
+					if (ultimaVentaData?.id === ventaId) ultimaVentaData = { ...ultimaVentaData, cae: d.cae };
+					toast_(`CAE obtenido · ${d.cae}`, 'ok');
+				} else {
+					toast_(`ARCA todavía no autorizó la factura (${d.error ?? 'sin respuesta'}). Se reintenta sola; también podés reintentar desde Ventas.`, 'err');
+				}
+			})
+			.catch(() => {
+				toast_('No se pudo conectar con ARCA para el CAE. Se reintenta sola; también podés reintentar desde Ventas.', 'err');
+			});
+	}
+
 	// ── Confirmar venta ──────────────────────────────────────────────
 	let confirmando = $state(false);
 	async function confirmarVenta() {
@@ -896,6 +921,8 @@
 					toast_('Venta confirmada. No se pudo registrar el cheque (error de conexión)', 'err');
 				}
 			}
+
+			pedirCaeEnSegundoPlano(d.id, body.tipo_comprobante as string);
 
 			const uvData = { id: d.id, tipo_comprobante: body.tipo_comprobante as string, numero: d.numero, total: d.total };
 			const volverA = sessionStorage.getItem('logos_volver_tras_editar');
@@ -1813,6 +1840,7 @@
 				<div class="uv-data">
 					<span class="uv-comp-wrap">
 						<span class="uv-comp">{ultimaVentaData.tipo_comprobante} N° {ultimaVentaData.numero}</span>
+						{#if ultimaVentaData.cae}<span class="uv-comp" title="CAE autorizado por ARCA"> · CAE ✓</span>{/if}
 					</span>
 					<span class="uv-total">{fmt(ultimaVentaData.total)}</span>
 				</div>
@@ -2278,7 +2306,10 @@
 	  width: min(1760px,98vw); max-width: min(1760px,98vw); max-height: calc(100vh - 80px);
 	  display: flex; flex-direction: column; overflow: hidden;
 	}
-	:global(.overlay .modal-head) { background: var(--color-bg-alt); border-bottom: 1px solid var(--borde-fuerte); padding: 14px 20px 12px; flex-shrink: 0; flex-direction: column; align-items: stretch; }
+	/* Sin :global — era global y, una vez visitado el POS, pisaba el .modal-head de
+	   TODOS los modales de las otras pantallas (flex-direction: column dejaba la X
+	   de cierre debajo del título en vez de esquinada arriba a la derecha). */
+	.overlay .modal-head { background: var(--color-bg-alt); border-bottom: 1px solid var(--borde-fuerte); padding: 14px 20px 12px; flex-shrink: 0; flex-direction: column; align-items: stretch; }
 	.modal-head-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 	.modal-head-top h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; flex: 1; color: var(--neo-text-3); }
 	.modal-close { background: none; border: none; cursor: pointer; color: var(--neo-text-3); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: var(--neo-r-xs); }

@@ -221,6 +221,7 @@
 		if (p.startsWith('/log')) return 'log';
 		if (p.startsWith('/iva')) return 'iva';
 		if (p.startsWith('/reportes')) return 'reportes';
+		if (p.startsWith('/servicios')) return 'servicios';
 		if (p.startsWith('/rentabilidad')) return 'rentabilidad';
 		if (p.startsWith('/dashboard')) return 'dashboard';
 		if (p.startsWith('/importar')) return 'importar';
@@ -239,7 +240,7 @@
 		['productos', 'stock', 'importar', 'taxonomias', 'reglas-precio'].includes(navActivo)
 	);
 	const reportesGrupoActivo = $derived(
-		['dashboard', 'rentabilidad', 'iva', 'reportes'].includes(navActivo)
+		['dashboard', 'rentabilidad', 'iva', 'reportes', 'servicios'].includes(navActivo)
 	);
 	const contTipo = $derived(page.url.searchParams.get('tipo') === 'proveedor' ? 'proveedor' : 'cliente');
 
@@ -429,7 +430,7 @@
 				<a href="/cheques" class:activo={navActivo === 'cheques'}>Cheques</a>
 			</div>
 		</div>
-		{#if puede('reportes') || puede('costos')}
+		{#if puede('reportes') || puede('costos') || puede('gastos')}
 			<div
 				class="nav-drop"
 				role="group"
@@ -438,7 +439,7 @@
 				onfocusin={() => abrirDrop('reportes')}
 				onfocusout={programarCierreDrop}
 			>
-				<button type="button" class="nav-link nav-drop-toggle" class:activo={reportesGrupoActivo} onclick={() => (dropAbierto === 'reportes' ? (dropAbierto = null) : abrirDrop('reportes'))}>Reportes</button>
+				<button type="button" class="nav-link nav-drop-toggle" class:activo={reportesGrupoActivo} onclick={() => (dropAbierto === 'reportes' ? (dropAbierto = null) : abrirDrop('reportes'))}>Mi Negocio</button>
 				<div class="nav-drop-menu" class:abierto={dropAbierto === 'reportes'}>
 					{#if puede('reportes')}
 						<a href="/dashboard" class:activo={navActivo === 'dashboard'}>Dashboard</a>
@@ -449,6 +450,9 @@
 					{#if puede('reportes')}
 						<a href="/iva" class:activo={navActivo === 'iva'}>Libro IVA</a>
 						<a href="/reportes" class:activo={navActivo === 'reportes'}>Reportes</a>
+					{/if}
+					{#if puede('gastos')}
+						<a href="/servicios" class:activo={navActivo === 'servicios'}>Servicios</a>
 					{/if}
 				</div>
 			</div>

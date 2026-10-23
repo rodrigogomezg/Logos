@@ -82,6 +82,13 @@
 			{ lbl: 'Ventas del período', val: pesos(data.ventas, true) },
 			{ lbl: 'Compras del período', val: pesos(data.total_compras, true) },
 			{ lbl: 'Ganancia bruta', val: pesos(data.ganancia_bruta, true), cls: data.ganancia_bruta >= 0 ? 'g' : 'd' },
+			// Gastos y ganancia neta: el backend solo los manda con permiso de costos Y de gastos.
+			...(data.ganancia_neta !== undefined
+				? [
+						{ lbl: 'Gastos del período', val: pesos(data.gastos, true), cls: 'd' },
+						{ lbl: 'Ganancia neta', val: pesos(data.ganancia_neta, true), cls: data.ganancia_neta >= 0 ? 'g' : 'd' }
+					]
+				: []),
 			{ lbl: 'Balance operativo', val: pesos(balance, true), cls: balance >= 0 ? 'g' : 'd', dtl: `Margen ${data.margen_pct}%` }
 		];
 		porDia = data.por_dia || [];
@@ -554,7 +561,9 @@
 	}
 	.kpis-row {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		/* auto-fit: 4 tarjetas como siempre, pero el resumen ejecutivo suma 2 más
+		   (gastos y ganancia neta) con permiso — con repeat(4, 1fr) fijo se apilaban mal. */
+		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 		gap: 10px;
 		flex-shrink: 0;
 	}

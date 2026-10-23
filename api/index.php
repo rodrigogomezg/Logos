@@ -210,6 +210,7 @@ try {
                 $metodo === 'POST'   && $id !== null && $subAccion === 'recuperar'    => $ctrl->recuperar($id),
                 $metodo === 'GET'    && $id !== null && $subAccion === 'afip-estado'  => $ctrl->consultarAfip($id),
                 $metodo === 'GET'    && $accion === 'export'    => $ctrl->exportar(),
+                $metodo === 'GET'    && $accion === 'resumen-mensual' => $ctrl->resumenMensual(),
                 $metodo === 'GET'    && $accion === 'dashboard' => $ctrl->dashboard(),
                 $metodo === 'POST'   && $accion === 'procesar-pendientes-afip' => $ctrl->procesarPendientesAfip(),
                 $metodo === 'GET'    && $id !== null            => $ctrl->get($id),
@@ -504,6 +505,24 @@ try {
             $ctrl = new PedidoController();
             match (true) {
                 $metodo === 'POST' && $sub === 'pdf' => $ctrl->pdf(),
+                default => json(405, ['error' => 'Método no permitido']),
+            };
+        })(),
+
+        'gastos' => (function () use ($metodo, $id, $accion, $subAccion) {
+            require_once __DIR__ . '/controllers/GastosController.php';
+            $ctrl = new GastosController();
+            match (true) {
+                // /gastos/categorias/{id}: {id} es numérico pero no es el segundo
+                // segmento ($accion = 'categorias'), así que llega en $subAccion
+                // como string — mismo caso que /productos/{id}/escalas.
+                $accion === 'categorias' && $metodo === 'GET'                              => $ctrl->categorias(),
+                $accion === 'categorias' && $metodo === 'POST' && $subAccion === null      => $ctrl->crearCategoria(),
+                $accion === 'categorias' && $metodo === 'PUT'  && is_numeric($subAccion)   => $ctrl->actualizarCategoria((int)$subAccion),
+                $accion === 'resumen'    && $metodo === 'GET'                              => $ctrl->resumen(),
+                $metodo === 'GET'    && $id === null && $accion === null                   => $ctrl->listar(),
+                $metodo === 'POST'   && $id === null && $accion === null                   => $ctrl->crear(),
+                $metodo === 'DELETE' && $id !== null                                       => $ctrl->anular($id),
                 default => json(405, ['error' => 'Método no permitido']),
             };
         })(),

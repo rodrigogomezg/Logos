@@ -112,6 +112,28 @@ class AfipWs {
         $lockHandle = self::adquirirLock();
 
         try {
+            // Releer la venta ya adentro del lock: el POS pide el CAE apenas
+            // guarda la venta y el timer de reintento puede tomar esa misma
+            // fila a la vez. $venta se leyó ANTES de esperar el lock, así que
+            // si el otro pedido ya la autorizó (o dejó un número en vuelo)
+            // este snapshot está viejo — sin esto se emitiría un segundo número.
+            if (!empty($venta['id'])) {
+                $fresca = $db->prepare("SELECT cae, cae_vencimiento, numero_afip, punto_venta, afip_response, numero_afip_pendiente FROM ventas WHERE id = ?");
+                $fresca->execute([$venta['id']]);
+                if ($f = $fresca->fetch()) {
+                    if (!empty($f['cae'])) {
+                        return [
+                            'numero_afip'     => (int)$f['numero_afip'],
+                            'cae'             => (string)$f['cae'],
+                            'cae_vencimiento' => (string)$f['cae_vencimiento'],
+                            'punto_venta'     => (int)$f['punto_venta'],
+                            'response'        => json_decode((string)$f['afip_response'], true),
+                        ];
+                    }
+                    $venta['numero_afip_pendiente'] = $f['numero_afip_pendiente'];
+                }
+            }
+
             $ta = self::obtenerTA($config, $entorno);
 
             // ── Retry: verificar si el número pendiente ya fue autorizado ──

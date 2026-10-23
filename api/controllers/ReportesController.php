@@ -62,7 +62,7 @@ class ReportesController {
         $ganancia = $ventas - $costo;
         $compras  = (float)$c['total_compras'];
 
-        return [
+        $out = [
             'desde'          => $desde,
             'hasta'          => $hasta,
             'ventas'         => round($ventas,   2),
@@ -79,6 +79,17 @@ class ReportesController {
             ], $porDia),
             'cobros_tipo'    => $cobros,
         ];
+
+        // Ganancia real (bruta − gastos de Servicios y gastos). Solo con permiso
+        // de costos Y de gastos. `balance` (ventas − compras) no cambia: es otra
+        // cuenta (flujo operativo), no la ganancia.
+        require_once __DIR__ . '/../helpers/Gastos.php';
+        if (Gastos::puedeVerNeta()) {
+            $gastos = Gastos::total($desde, $hasta);
+            $out['gastos']        = round($gastos, 2);
+            $out['ganancia_neta'] = round($ganancia - $gastos, 2);
+        }
+        return $out;
     }
 
     public function resumenEjecutivo(): void {
@@ -382,6 +393,10 @@ class ReportesController {
                 $sheet->fromArray(['Ventas totales',   $data['ventas']],         null, 'A' . $row++);
                 $sheet->fromArray(['Compras totales',  $data['total_compras']],  null, 'A' . $row++);
                 $sheet->fromArray(['Ganancia bruta',   $data['ganancia_bruta']], null, 'A' . $row++);
+                if (isset($data['gastos'])) {
+                    $sheet->fromArray(['Gastos',          $data['gastos']],        null, 'A' . $row++);
+                    $sheet->fromArray(['Ganancia neta',   $data['ganancia_neta']], null, 'A' . $row++);
+                }
                 $sheet->fromArray(['Balance operativo',$data['balance']],        null, 'A' . $row++);
                 foreach (range('A', 'C') as $col) $sheet->getColumnDimension($col)->setAutoSize(true);
                 break;

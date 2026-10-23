@@ -545,7 +545,8 @@
 		['anular', 'Anular sin clave', 'Anular ventas y movimientos de caja sin clave de autorización'],
 		['log', 'Ver bitácora', 'Registro de acciones de todos los usuarios'],
 		['cajas_todas', 'Operar todas las cajas', 'Vender y filtrar reportes de cualquier caja, no solo la propia'],
-		['gestionar_vendedores', 'Gestionar vendedores', 'Crear/editar vendedores y ver sus reportes y comisiones']
+		['gestionar_vendedores', 'Gestionar vendedores', 'Crear/editar vendedores y ver sus reportes y comisiones'],
+		['gastos', 'Servicios y gastos', 'Registrar, ver y anular gastos del negocio. Ver la ganancia neta en el dashboard además requiere ver costos']
 	];
 	const PERM_TPL: Record<string, Record<string, boolean>> = {
 		vendedor: {},

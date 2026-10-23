@@ -12,6 +12,11 @@
 		count_ventas?: number;
 		ganancia_bruta?: number;
 		margen_pct?: number;
+		// Solo llegan con permiso de costos Y de gastos (ver Gastos::puedeVerNeta()).
+		gastos_total?: number;
+		ganancia_neta?: number;
+		margen_neto_pct?: number;
+		gastos_por_categoria?: { categoria: string; total: number }[];
 		por_dia?: { dia: string; total_ventas: number }[];
 		por_hora?: { hora: number; total: number }[] | null;
 		medios_pago?: { tipo: string; total: number }[];
@@ -204,6 +209,11 @@
 	const cv = $derived(dash?.count_ventas ?? 0);
 	const gb = $derived(dash?.ganancia_bruta ?? 0);
 	const mp = $derived(dash?.margen_pct ?? 0);
+	const veNeta = $derived(dash?.ganancia_neta !== undefined);
+	const gastosTotal = $derived(dash?.gastos_total ?? 0);
+	const gn = $derived(dash?.ganancia_neta ?? 0);
+	const mn = $derived(dash?.margen_neto_pct ?? 0);
+	const gastosTop = $derived((dash?.gastos_por_categoria ?? []).slice(0, 3));
 	const pTv = $derived(prevDash?.total_ventas ?? null);
 	const pCv = $derived(prevDash?.count_ventas ?? null);
 	const deltaVentas = $derived(deltaChip(tv, pTv));
@@ -222,6 +232,9 @@
 
 	function irRentabilidad() {
 		location.href = '/rentabilidad';
+	}
+	function irServicios() {
+		location.href = '/servicios';
 	}
 	function irCuentaCorriente() {
 		location.href = deudoresVencidos.length === 1 ? `/cuentacorriente?id=${deudoresVencidos[0].id}` : '/cuentacorriente?vencimientos=1';
@@ -789,6 +802,40 @@
 					</div>
 				{/if}
 			</div>
+
+			<!-- Ganancia real: bruta − gastos de Servicios y gastos. Solo si el backend la
+			     manda (exige permiso de costos Y de gastos). -->
+			{#if veNeta}
+				<div
+					class="real-strip"
+					title="Ver Servicios y gastos"
+					role="button"
+					tabindex="0"
+					onclick={irServicios}
+					onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); irServicios(); } }}
+				>
+					<div class="real-item">
+						<span class="klbl">Ganancia bruta</span>
+						<span class="real-val">{moneyFmt(gb)}</span>
+					</div>
+					<span class="real-op">−</span>
+					<div class="real-item">
+						<span class="klbl">Gastos del período</span>
+						<span class="real-val r">{moneyFmt(gastosTotal)}</span>
+						{#if gastosTop.length}
+							<span class="kdtl">{gastosTop.map((c) => `${c.categoria} ${moneyFmt(c.total)}`).join(' · ')}</span>
+						{:else}
+							<span class="kdtl">Sin gastos cargados</span>
+						{/if}
+					</div>
+					<span class="real-op">=</span>
+					<div class="real-item real-neta">
+						<span class="klbl">Ganancia neta</span>
+						<span class="real-val {gn >= 0 ? 'g' : 'r'}">{moneyFmt(gn)}</span>
+						<span class="kdtl">Margen neto {mn.toFixed(1)}%</span>
+					</div>
+				</div>
+			{/if}
 		</section>
 
 		<!-- B2: Ventas -->
@@ -1304,6 +1351,55 @@
 		display: grid;
 		grid-template-columns: repeat(7, 1fr);
 		gap: 12px;
+	}
+	.real-strip {
+		margin-top: 12px;
+		background: var(--neo-bg);
+		box-shadow: var(--neo-e2);
+		border-radius: var(--neo-r-lg);
+		padding: 14px 20px;
+		display: flex;
+		align-items: center;
+		gap: 22px;
+		flex-wrap: wrap;
+		cursor: pointer;
+	}
+	.real-strip:hover {
+		box-shadow: var(--neo-e3);
+	}
+	.real-strip:focus-visible {
+		outline: 2px solid var(--neo-accent, #2563eb);
+		outline-offset: 2px;
+	}
+	.real-item {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 150px;
+	}
+	.real-neta {
+		margin-left: auto;
+		text-align: right;
+		align-items: flex-end;
+	}
+	.real-val {
+		font-size: 22px;
+		font-weight: 800;
+		color: var(--color-primary);
+		letter-spacing: -0.5px;
+		line-height: 1.1;
+		font-variant-numeric: tabular-nums;
+	}
+	.real-val.g {
+		color: var(--neo-success);
+	}
+	.real-val.r {
+		color: var(--neo-danger);
+	}
+	.real-op {
+		font-size: 22px;
+		font-weight: 300;
+		color: var(--neo-text-3);
 	}
 	.kdtl :global(.delta-up) {
 		color: var(--neo-success);
