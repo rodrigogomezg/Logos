@@ -1,6 +1,6 @@
 [package]
 name = "tauri-shell"
-version = "1.0.37"
+version = "1.0.38"
 description = "Logos POS"
 authors = ["Drilogs"]
 edition = "2021"

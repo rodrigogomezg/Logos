@@ -198,10 +198,14 @@ class GastosController {
         try {
             $db->beginTransaction();
 
+            // sync_uuid explícito (UUID()) en vez de depender del trigger de la
+            // migración 81: el runner sella una migración aunque falle a mitad
+            // de camino, y una tabla creada sin su trigger dejaría esta columna
+            // NOT NULL sin valor — la carga de gastos se rompería en silencio.
             $db->prepare("
-                INSERT INTO gastos (sucursal_id, fecha, categoria_id, descripcion, proveedor, monto,
+                INSERT INTO gastos (sync_uuid, sucursal_id, fecha, categoria_id, descripcion, proveedor, monto,
                                     origen, medio_pago, caja_id, usuario_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ")->execute([$sucursal_id, $fecha, $categoria_id, $descripcion, $proveedor, $monto,
                          $origen, $medio, $caja_id, $usuario['id']]);
             $gasto_id = (int)$db->lastInsertId();
