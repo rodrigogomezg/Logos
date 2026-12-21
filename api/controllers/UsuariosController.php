@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class UsuariosController {
 
@@ -115,26 +116,31 @@ class UsuariosController {
         // Caja default: los admin arrancan en la caja administrativa ('compra');
         // el resto (incluso con cajas_todas) arranca vendiendo.
         $tipoDefault = $usuario['rol'] === 'admin' ? 'compra' : 'venta';
-        $stmt = $db->prepare("SELECT id, nombre FROM cajas WHERE activo = 1 AND tipo = ? ORDER BY orden, nombre LIMIT 1");
+        $stmt = $db->prepare("SELECT id, nombre, sucursal_id FROM cajas WHERE activo = 1 AND tipo = ? ORDER BY orden, nombre LIMIT 1");
         $stmt->execute([$tipoDefault]);
         $caja_default = $stmt->fetch();
 
-        // Sucursales accesibles para este usuario
+        // Sucursales accesibles para este usuario. En modo multisucursal
+        // también van las desactivadas (con activo=false): se pueden elegir
+        // para consultar sus operaciones, no para operar. Con el modo
+        // apagado la lista es la misma de siempre (solo activas).
+        $multi       = Sucursal::modoMulti();
+        $condActivo  = $multi ? '1 = 1' : 's.activo = 1';
         if ($sucursal_ids === null || $usuario['rol'] === 'admin') {
             $sucursales = $db->query("
-                SELECT s.id, s.nombre, s.nombre_fantasia,
+                SELECT s.id, s.nombre, s.nombre_fantasia, s.activo,
                        (SELECT id FROM depositos WHERE sucursal_id = s.id AND es_principal = 1 LIMIT 1) AS deposito_principal_id
                 FROM sucursales s
-                WHERE s.activo = 1
+                WHERE $condActivo
                 ORDER BY s.nombre
             ")->fetchAll();
         } else {
             $placeholders = implode(',', array_fill(0, count($sucursal_ids), '?'));
             $stmt2 = $db->prepare("
-                SELECT s.id, s.nombre, s.nombre_fantasia,
+                SELECT s.id, s.nombre, s.nombre_fantasia, s.activo,
                        (SELECT id FROM depositos WHERE sucursal_id = s.id AND es_principal = 1 LIMIT 1) AS deposito_principal_id
                 FROM sucursales s
-                WHERE s.activo = 1 AND s.id IN ($placeholders)
+                WHERE $condActivo AND s.id IN ($placeholders)
                 ORDER BY s.nombre
             ");
             $stmt2->execute($sucursal_ids);
@@ -142,8 +148,10 @@ class UsuariosController {
         }
         foreach ($sucursales as &$s) {
             $s['id']                  = (int)$s['id'];
+            $s['activo']              = (bool)$s['activo'];
             $s['deposito_principal_id'] = $s['deposito_principal_id'] ? (int)$s['deposito_principal_id'] : null;
         }
+        unset($s);
 
         json(200, [
             'ok'           => true,
@@ -159,7 +167,21 @@ class UsuariosController {
             'cajas'        => $cajas,
             'caja_default' => $caja_default ?: null,
             'sucursales'   => $sucursales,
+            'multisucursal' => $multi,
         ]);
+    }
+
+    /**
+     * POST /usuarios/sesion-sucursal  { sucursal_id }
+     * Fija la sucursal activa de la sesión en el servidor. La llama el
+     * frontend al elegir caja en el login y al cambiar de sucursal.
+     */
+    public function fijarSucursalSesion(): void {
+        $body = json_decode(file_get_contents('php://input'), true) ?: [];
+        $sid  = isset($body['sucursal_id']) && is_numeric($body['sucursal_id']) ? (int)$body['sucursal_id'] : 0;
+        if ($sid < 1) json(400, ['error' => 'sucursal_id requerido']);
+        Sucursal::fijarActiva($sid);
+        json(200, ['ok' => true, 'sucursal_id' => $sid, 'operativa' => Sucursal::estaActiva($sid)]);
     }
 
     public function logout(): void {

@@ -9,6 +9,9 @@ export interface Sucursal {
 	nombre: string;
 	nombre_fantasia: string | null;
 	deposito_principal_id: number | null;
+	// false = sucursal desactivada: se puede consultar, no operar.
+	// Ausente en sesiones guardadas antes de la Fase 1 multisucursal.
+	activo?: boolean;
 }
 
 export interface Sesion {
@@ -22,6 +25,9 @@ export interface Sesion {
 	sucursal_id: number;
 	deposito_id: number;
 	token: string;
+	// Modo multisucursal encendido (configuracion.multisucursal). Ausente o
+	// false = instalación de una sola sucursal: la UI se comporta como siempre.
+	multisucursal?: boolean;
 }
 
 import { leerJSON, guardarJSON } from './storage';

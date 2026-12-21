@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../helpers/Sucursal.php';
+
 class NotasEnvioController {
 
     public function listarPorVenta(int $ventaId): void {
@@ -127,9 +129,9 @@ class NotasEnvioController {
                     $motivo = 'Costo de envío - Nota de envío N° ' . $numero;
                     $db->prepare("
                         INSERT INTO cuenta_corriente_movimientos
-                            (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha)
-                        VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())
-                    ")->execute([$clienteId, $envioPrecio, $notaId]);
+                            (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id)
+                        VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)
+                    ")->execute([$clienteId, $envioPrecio, $notaId, $sucursalId]);
                     $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                        ->execute([$envioPrecio, $clienteId]);
 
@@ -146,9 +148,9 @@ class NotasEnvioController {
                         $motivo = 'Costo de envío - Nota N° ' . $numero .
                                   ($vRow['cliente_nombre'] ? ' (' . $vRow['cliente_nombre'] . ')' : '');
                         $db->prepare("
-                            INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
-                            VALUES (?, 'ingreso', ?, ?, ?, ?, NOW())
-                        ")->execute([$turnoId, $medioPago, $envioPrecio, $motivo, $usuarioId]);
+                            INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
+                            VALUES (?, ?, 'ingreso', ?, ?, ?, ?, NOW())
+                        ")->execute([Sucursal::deTurno($turnoId), $turnoId, $medioPago, $envioPrecio, $motivo, $usuarioId]);
                     }
 
                     if ($generarAfip && $tipoCbteEnvio) {

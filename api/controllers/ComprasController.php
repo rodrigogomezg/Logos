@@ -5,6 +5,7 @@ require_once __DIR__ . '/../helpers/Validadores.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/ReglasPrecioHelper.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -306,21 +307,10 @@ class ComprasController {
         }
         $monto_no_cc = array_sum($montos_no_cc);
 
-        // Derivar sucursal_id y deposito_id del caja_id
-        $sucursal_id = 1;
-        $deposito_id = 1;
-        if ($caja_id) {
-            $sc = $db->prepare("SELECT sucursal_id FROM cajas WHERE id = ?");
-            $sc->execute([$caja_id]);
-            $cajaRow = $sc->fetch();
-            if ($cajaRow) {
-                $sucursal_id = (int)($cajaRow['sucursal_id'] ?? 1);
-                $dep = $db->prepare("SELECT id FROM depositos WHERE sucursal_id = ? AND es_principal = 1 LIMIT 1");
-                $dep->execute([$sucursal_id]);
-                $depRow = $dep->fetch();
-                if ($depRow) $deposito_id = (int)$depRow['id'];
-            }
-        }
+        // Sucursal de la caja (sin caja: la activa de la sesión) y su depósito principal
+        $sucursal_id = Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_id);
+        $deposito_id = Sucursal::depositoPrincipal($sucursal_id);
 
         // Permitir override del depósito desde el body (si es válido y activo)
         $deposito_id_body = isset($body['deposito_id']) && is_numeric($body['deposito_id']) ? (int)$body['deposito_id'] : null;
@@ -414,9 +404,9 @@ class ComprasController {
 
             if ($monto_cc > 0) {
                 $db->prepare("
-                    INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha)
-                    VALUES ('proveedor', ?, 'cargo', ?, ?, CURDATE())
-                ")->execute([$proveedor_id, $monto_cc, $compra_id]);
+                    INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id)
+                    VALUES ('proveedor', ?, 'cargo', ?, ?, CURDATE(), ?)
+                ")->execute([$proveedor_id, $monto_cc, $compra_id, $sucursal_id]);
 
                 $db->prepare("UPDATE proveedores SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$monto_cc, $proveedor_id]);
@@ -426,9 +416,9 @@ class ComprasController {
                 foreach ($montos_no_cc as $medio => $monto) {
                     if ($monto <= 0) continue;
                     $db->prepare("
-                        INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id)
-                        VALUES (?, 'retiro', ?, ?, ?, ?)
-                    ")->execute([$turno_id, $medio, $monto, 'Compra #' . $compra_id . ' - ' . $proveedor['nombre'], $usuario_id]);
+                        INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id)
+                        VALUES (?, ?, 'retiro', ?, ?, ?, ?)
+                    ")->execute([Sucursal::deTurno($turno_id), $turno_id, $medio, $monto, 'Compra #' . $compra_id . ' - ' . $proveedor['nombre'], $usuario_id]);
                 }
             }
 
@@ -778,8 +768,8 @@ class ComprasController {
 
             // 8. Nueva CC
             if ($monto_cc > 0) {
-                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha) VALUES ('proveedor', ?, 'cargo', ?, ?, CURDATE())")
-                   ->execute([$proveedor_id, $monto_cc, $id]);
+                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id) VALUES ('proveedor', ?, 'cargo', ?, ?, CURDATE(), ?)")
+                   ->execute([$proveedor_id, $monto_cc, $id, Sucursal::deCaja($caja_id)]);
                 $db->prepare("UPDATE proveedores SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$monto_cc, $proveedor_id]);
             }
@@ -788,8 +778,8 @@ class ComprasController {
             if ($turno_id !== null) {
                 foreach ($montos_no_cc as $medio => $monto) {
                     if ($monto <= 0) continue;
-                    $db->prepare("INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id) VALUES (?, 'retiro', ?, ?, ?, ?)")
-                       ->execute([$turno_id, $medio, $monto, 'Compra #' . $id . ' - ' . $proveedor['nombre'], $usuario_id]);
+                    $db->prepare("INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id) VALUES (?, ?, 'retiro', ?, ?, ?, ?)")
+                       ->execute([Sucursal::deTurno($turno_id), $turno_id, $medio, $monto, 'Compra #' . $id . ' - ' . $proveedor['nombre'], $usuario_id]);
                 }
             }
 

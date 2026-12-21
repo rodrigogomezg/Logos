@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class CuentaCorrienteController {
 
@@ -601,15 +602,21 @@ class CuentaCorrienteController {
             json(422, ['error' => 'El total asignado supera el monto del pago']);
         }
 
+        // Sucursal del movimiento: la de la caja si toca caja, si no la activa
+        // de la sesión. La cuenta corriente sigue siendo global; esto solo
+        // registra dónde se generó cada movimiento.
+        $sucursal_mov = $tocaCaja ? Sucursal::deTurno($turno_id) : Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_mov);
+
         $db->beginTransaction();
         try {
             $db->prepare("
                 INSERT INTO cuenta_corriente_movimientos
                     (entidad_tipo, entidad_id, tipo, monto, fecha, observaciones,
-                     medio_pago, pago_datos, comprobante)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     medio_pago, pago_datos, comprobante, sucursal_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ")->execute([$entidad_tipo, $entidad_id, $tipo, $monto, $fecha, $obs ?: null,
-                         $medio_pago, $pago_datos, $comprobante ?: null]);
+                         $medio_pago, $pago_datos, $comprobante ?: null, $sucursal_mov]);
             $mov_id = (int)$db->lastInsertId();
 
             foreach ($asigs_ok as $a) {
@@ -630,9 +637,9 @@ class CuentaCorrienteController {
                 $tipoMov = $entidad_tipo === 'cliente' ? 'ingreso' : 'retiro';
                 $motivo  = ($entidad_tipo === 'cliente' ? 'Cobro CC - ' : 'Pago CC - ') . $entidad['nombre'] . " (mov #$mov_id)";
                 $db->prepare("
-                    INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
-                    VALUES (?, ?, ?, ?, ?, ?, NOW())
-                ")->execute([$turno_id, $tipoMov, $medio_pago, $monto, $motivo, Auth::usuarioActual()['id'] ?? null]);
+                    INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+                ")->execute([$sucursal_mov, $turno_id, $tipoMov, $medio_pago, $monto, $motivo, Auth::usuarioActual()['id'] ?? null]);
             }
 
             $db->commit();
@@ -692,12 +699,12 @@ class CuentaCorrienteController {
         try {
             $db->prepare("
                 INSERT INTO ventas
-                    (fecha, cliente_id, total, tipo_comprobante, tipo_pago, estado, observaciones, caja_id, usuario_id)
-                VALUES (CURDATE(), ?, ?, ?, ?, 'completado', ?, ?, ?)
+                    (fecha, cliente_id, total, tipo_comprobante, tipo_pago, estado, observaciones, caja_id, usuario_id, sucursal_id)
+                VALUES (CURDATE(), ?, ?, ?, ?, 'completado', ?, ?, ?, ?)
             ")->execute([
                 $cliente_id, $monto, $tipo_comprobante, $medio_pago,
                 'Pago de cuenta corriente (mov #' . $mov_id . ')',
-                $caja_id, $usuario_id,
+                $caja_id, $usuario_id, Sucursal::deCaja($caja_id),
             ]);
             $venta_id = (int)$db->lastInsertId();
 

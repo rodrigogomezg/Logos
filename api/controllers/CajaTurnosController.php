@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../helpers/Configuracion.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class CajaTurnosController {
 
@@ -272,6 +273,8 @@ class CajaTurnosController {
         if (!empty($caja['sucursal_id']) && !Auth::sucursalPermitida((int)$caja['sucursal_id'])) {
             json(403, ['error' => 'No tenés acceso a esta sucursal']);
         }
+        $sucursal_id = (int)($caja['sucursal_id'] ?? 1);
+        Sucursal::requireOperativa($sucursal_id);
 
         $usuario     = Auth::usuarioActual();
         if (!$usuario) json(401, ['error' => 'Usuario no identificado']);
@@ -282,10 +285,10 @@ class CajaTurnosController {
         if ($stmt->fetch()) json(409, ['error' => 'Ya hay un turno abierto en esta caja']);
 
         $stmt = DB::get()->prepare("
-            INSERT INTO caja_turnos (caja_id, usuario_id, device_name, fondo_inicial, abierto_en, estado)
-            VALUES (?, ?, ?, ?, NOW(), 'abierto')
+            INSERT INTO caja_turnos (sucursal_id, caja_id, usuario_id, device_name, fondo_inicial, abierto_en, estado)
+            VALUES (?, ?, ?, ?, ?, NOW(), 'abierto')
         ");
-        $stmt->execute([$caja_id, $usuario['id'], $device_name, $fondo_inicial]);
+        $stmt->execute([$sucursal_id, $caja_id, $usuario['id'], $device_name, $fondo_inicial]);
 
         $this->get((int)DB::get()->lastInsertId());
     }
@@ -326,14 +329,14 @@ class CajaTurnosController {
 
         DB::get()->prepare("
             INSERT INTO caja_cierres
-                (turno_id, tipo, registrado_en, usuario_id, periodo_desde,
+                (sucursal_id, turno_id, tipo, registrado_en, usuario_id, periodo_desde,
                  total_efectivo, total_tarjeta, total_transferencia, total_cheque,
                  total_mercado_pago, total_cc, total_ingresos, total_retiros,
                  fondo_periodo, efectivo_esperado, efectivo_contado,
                  cheques_recibidos, depositos_recibidos, posnet_cierres,
                  mercado_pago_contado, fondo_siguiente, observaciones,
                  diferencia_efectivo)
-            VALUES (?, 'parcial', NOW(), ?, ?,
+            VALUES (?, ?, 'parcial', NOW(), ?, ?,
                     ?, ?, ?, ?,
                     ?, ?, ?, ?,
                     ?, ?, ?,
@@ -341,7 +344,7 @@ class CajaTurnosController {
                     ?, ?, ?,
                     ?)
         ")->execute([
-            $id, $usuario['id'] ?? null, $periodo_desde,
+            Sucursal::deTurno($id), $id, $usuario['id'] ?? null, $periodo_desde,
             $b['total_efectivo'], $b['total_tarjeta'], $b['total_transferencia'], $b['total_cheque'],
             $b['total_mercado_pago'], $b['total_cc'], $b['total_ingresos'], $b['total_retiros'],
             $fondo_periodo, $efectivo_esperado, $efectivo_contado,

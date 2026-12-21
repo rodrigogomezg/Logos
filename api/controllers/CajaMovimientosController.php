@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../helpers/Sucursal.php';
+
 class CajaMovimientosController {
 
     private function turnoAbierto(int $caja_id): array {
@@ -39,12 +41,14 @@ class CajaMovimientosController {
         if (!$usuario) json(401, ['error' => 'Usuario no identificado']);
 
         $turno = $this->turnoAbierto($caja_id);
+        $sucursal_id = Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_id);
 
         $stmt = DB::get()->prepare("
-            INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, medio_pago_destino, monto, motivo, usuario_id, creado_en)
-            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+            INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, medio_pago_destino, monto, motivo, usuario_id, creado_en)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
         ");
-        $stmt->execute([$turno['id'], $tipo, $medio_pago, $medio_pago_destino, $monto, $motivo, $usuario['id']]);
+        $stmt->execute([$sucursal_id, $turno['id'], $tipo, $medio_pago, $medio_pago_destino, $monto, $motivo, $usuario['id']]);
 
         json(201, ['id' => (int)DB::get()->lastInsertId()]);
     }

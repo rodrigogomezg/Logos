@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Configuracion.php';
 require_once __DIR__ . '/../helpers/MercadoPago.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
@@ -119,9 +120,9 @@ class MercadoPagoController {
             $db->prepare("INSERT INTO mp_pagos (payment_id, venta_id, monto, origen) VALUES (?, ?, ?, 'manual')")
                ->execute(['manual-' . $ventaId, $ventaId, (float)$venta['total']]);
             $db->prepare("
-                INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
-                VALUES (?, 'ingreso', 'mercado_pago', ?, 'MercadoPago (confirmado manualmente)', ?, NOW())
-            ")->execute([$turno['id'], (float)$venta['total'], Auth::usuarioActual()['id'] ?? 0]);
+                INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
+                VALUES (?, ?, 'ingreso', 'mercado_pago', ?, 'MercadoPago (confirmado manualmente)', ?, NOW())
+            ")->execute([Sucursal::deTurno((int)$turno['id']), $turno['id'], (float)$venta['total'], Auth::usuarioActual()['id'] ?? 0]);
             $db->commit();
         } catch (PDOException $e) {
             $db->rollBack();
@@ -214,9 +215,10 @@ class MercadoPagoController {
             $db->prepare("INSERT INTO mp_pagos (payment_id, venta_id, monto, origen) VALUES (?, ?, ?, 'webhook')")
                ->execute([$paymentId, $ventaId, $monto]);
             $db->prepare("
-                INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
-                VALUES (?, 'ingreso', 'mercado_pago', ?, ?, 0, NOW())
+                INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
+                VALUES (?, ?, 'ingreso', 'mercado_pago', ?, ?, 0, NOW())
             ")->execute([
+                Sucursal::deTurno((int)$turno['id']),
                 $turno['id'],
                 $monto,
                 'MercadoPago #' . $paymentId,

@@ -5,6 +5,7 @@
 	import { confirmar } from '$lib/confirm';
 	import { esRolServidor } from '$lib/instalacion';
 	import { actualizarSucursalesSesion } from '$lib/session';
+	import { pcLibre, sucursalDePc, fijarSucursalPc } from '$lib/operativa';
 
 	type Vista = 'negocio' | 'contables' | 'avanzado';
 	type Config = Record<string, unknown>;
@@ -736,6 +737,16 @@
 	}
 
 	// ── Sucursales y Depósitos ────────────────────────────────────
+	// Modo multisucursal: lo habilita soporte (configuracion.multisucursal).
+	const modoMulti = $derived(Number(cfg.multisucursal) === 1);
+	// PC fija a una sucursal (ver $lib/operativa.ts). '' = sin fijar todavía.
+	let pcSucursalValor = $state(pcLibre() ? 'libre' : String(sucursalDePc() ?? ''));
+	function onCambioPcSucursal(e: Event) {
+		const v = (e.target as HTMLSelectElement).value;
+		pcSucursalValor = v;
+		fijarSucursalPc(v === 'libre' ? null : Number(v));
+		toast_('Esta PC quedó configurada. Se aplica en el próximo inicio de sesión.', 'ok');
+	}
 	let sucursales = $state<Sucursal[]>([]);
 	let sucActivaId = $state<number | null>(null);
 	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', punto_venta: '', activo: true });
@@ -783,10 +794,18 @@
 		// El nav (fuera de esta página) cachea su lista de sucursales en la
 		// sesión — ver session.ts::actualizarSucursalesSesion(). Solo activas,
 		// mismo criterio que usa el login para armar esa lista.
+		// En modo multisucursal van también las desactivadas (se consultan,
+		// no se operan), igual que en el login.
 		actualizarSucursalesSesion(
 			data
-				.filter((s) => !!s.activo)
-				.map((s) => ({ id: s.id, nombre: s.nombre, nombre_fantasia: s.nombre_fantasia, deposito_principal_id: s.deposito_principal_id ?? null }))
+				.filter((s) => modoMulti || !!s.activo)
+				.map((s) => ({
+					id: s.id,
+					nombre: s.nombre,
+					nombre_fantasia: s.nombre_fantasia,
+					deposito_principal_id: s.deposito_principal_id ?? null,
+					activo: !!s.activo
+				}))
 		);
 		if (!sucursales.find((s) => s.id === sucActivaId)) {
 			sucActivaId = sucursales[0]?.id ?? null;
@@ -1365,10 +1384,25 @@
 								{#if sucActivaId === null}
 									<button class="suc-tab activo">Nueva sucursal</button>
 								{/if}
-								<button class="suc-tab-add" title="Agregar sucursal" onclick={() => seleccionarSucursal(null)}>+</button>
+								<!-- Agregar sucursales requiere el modo multisucursal, que habilita soporte. -->
+								{#if modoMulti}
+									<button class="suc-tab-add" title="Agregar sucursal" onclick={() => seleccionarSucursal(null)}>+</button>
+								{/if}
 							</div>
 						</div>
 						<div class="suc-panel-body">
+							{#if modoMulti}
+								<div class="suc-pc-fija">
+									<label for="suc-pc-fija-sel">Esta PC trabaja en</label>
+									<select id="suc-pc-fija-sel" class="form-input" value={pcSucursalValor} onchange={onCambioPcSucursal}>
+										{#each sucursales as s (s.id)}
+											<option value={String(s.id)}>{s.nombre}{s.activo ? '' : ' (desactivada)'}</option>
+										{/each}
+										<option value="libre">Libre (puede moverse entre sucursales)</option>
+									</select>
+									<span class="suc-pc-fija-ayuda">Se aplica en el próximo inicio de sesión en esta PC.</span>
+								</div>
+							{/if}
 							<div class="suc-form-grid">
 								<div class="form-group"><label for="suc-f-nombre">Nombre *</label><input id="suc-f-nombre" type="text" class="form-input" placeholder="Ej: Casa Central" bind:value={sucForm.nombre} /></div>
 								<div class="form-group"><label for="suc-f-fantasia">Nombre fantasía</label><input id="suc-f-fantasia" type="text" class="form-input" bind:value={sucForm.nombre_fantasia} /></div>
@@ -1379,7 +1413,7 @@
 							</div>
 							<div class="suc-form-footer">
 								<label><input type="checkbox" bind:checked={sucForm.activo} /> Activa</label>
-								{#if sucActivaId !== null && sucursales.length > 1}
+								{#if sucActivaId !== null && sucActivaId !== 1 && sucursales.length > 1}
 									<button class="btn-sec" disabled={eliminandoSucursal} onclick={eliminarSucursal}>Eliminar sucursal</button>
 								{/if}
 								<button class="btn-accion" disabled={guardandoSucursal} onclick={guardarSucursal}>Guardar sucursal</button>
@@ -2669,6 +2703,26 @@
 		color: var(--neo-text-3);
 		display: block;
 		margin-bottom: 4px;
+	}
+	.suc-pc-fija {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+		margin-bottom: 14px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--neo-border, rgba(0, 0, 0, 0.08));
+	}
+	.suc-pc-fija label {
+		font-weight: 600;
+	}
+	.suc-pc-fija select {
+		width: auto;
+		min-width: 220px;
+	}
+	.suc-pc-fija-ayuda {
+		font-size: 12px;
+		opacity: 0.7;
 	}
 	.suc-form-footer {
 		display: flex;

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/Validadores.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 /**
  * Gastos del negocio (pantalla "Servicios y gastos").
@@ -172,7 +173,14 @@ class GastosController {
 
         $caja_id     = null;
         $turno_id    = null;
-        $sucursal_id = isset($body['sucursal_id']) && is_numeric($body['sucursal_id']) ? (int)$body['sucursal_id'] : 1;
+        // Gasto "de afuera": la sucursal elegida (validada contra el acceso
+        // del usuario) o la activa de la sesión. Gasto de caja: la de la caja.
+        $sucursal_id = Sucursal::activa();
+        if (isset($body['sucursal_id']) && is_numeric($body['sucursal_id'])) {
+            $pedida = (int)$body['sucursal_id'];
+            if (!Auth::sucursalPermitida($pedida)) json(403, ['error' => 'No tenés acceso a esa sucursal']);
+            $sucursal_id = $pedida;
+        }
 
         if ($origen === 'caja') {
             $caja_id = isset($body['caja_id']) && is_numeric($body['caja_id']) ? (int)$body['caja_id'] : 0;
@@ -181,6 +189,9 @@ class GastosController {
             $caja = $stmt->fetch();
             if (!$caja) json(400, ['error' => 'Elegí la caja de donde salió el dinero']);
             $sucursal_id = (int)$caja['sucursal_id'];
+        }
+        Sucursal::requireOperativa($sucursal_id);
+        if ($origen === 'caja') {
 
             $stmt = $db->prepare("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'");
             $stmt->execute([$caja_id]);

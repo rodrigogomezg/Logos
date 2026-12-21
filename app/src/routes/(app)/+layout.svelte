@@ -12,7 +12,7 @@
 		type Sesion,
 		type Sucursal
 	} from '$lib/session';
-	import { tieneMultiSucursal, setSucursalActiva, setCajaOperativa, cajaOperativaId } from '$lib/operativa';
+	import { tieneMultiSucursal, setSucursalActiva, setCajaOperativa, cajaOperativaId, pcLibre } from '$lib/operativa';
 	import { tourDisponible, startTour, dismissTour } from '$lib/tour';
 	import Toast from '$lib/Toast.svelte';
 	import ConfirmModal from '$lib/ConfirmModal.svelte';
@@ -458,10 +458,10 @@
 			</div>
 		{/if}
 		<div class="nav-spacer"></div>
-		{#if sucursales.length > 1}
+		{#if tieneMultiSucursal(sesion) && pcLibre() && sucursales.length > 1}
 			<select class="nav-caja-select" value={sucursalSeleccionada} onchange={onCambioSucursal}>
 				{#each sucursales as s (s.id)}
-					<option value={s.id}>{s.nombre}</option>
+					<option value={s.id}>{s.nombre}{s.activo === false ? ' (desactivada)' : ''}</option>
 				{/each}
 			</select>
 		{/if}

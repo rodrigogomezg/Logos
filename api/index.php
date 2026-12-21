@@ -350,6 +350,7 @@ try {
             match (true) {
                 $metodo === 'POST'   && $accion === 'login'  => $ctrl->login(),
                 $metodo === 'POST'   && $accion === 'logout' => $ctrl->logout(),
+                $metodo === 'POST'   && $accion === 'sesion-sucursal' => $ctrl->fijarSucursalSesion(),
                 $metodo === 'GET'    && $accion === 'todos' => $ctrl->listarTodos(),
                 $metodo === 'GET'    && $id === null        => $ctrl->listar(),
                 $metodo === 'POST'   && $id === null        => $ctrl->crear(),

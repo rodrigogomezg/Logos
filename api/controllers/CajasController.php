@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class CajasController {
 
@@ -23,10 +24,27 @@ class CajasController {
         if (!in_array($tipo, ['venta', 'compra'], true)) json(400, ['error' => 'tipo inválido']);
 
         $db = DB::get();
+
+        // Sucursal de la caja: la indicada (si existe y el usuario tiene
+        // acceso) o la activa de la sesión. Antes toda caja nueva quedaba en
+        // la sucursal 1 sin forma de asignarla a otra.
+        $sucursal_id = Sucursal::activa();
+        if (isset($body['sucursal_id']) && is_numeric($body['sucursal_id'])) {
+            $pedida = (int)$body['sucursal_id'];
+            $chk = $db->prepare("SELECT id FROM sucursales WHERE id = ?");
+            $chk->execute([$pedida]);
+            if (!$chk->fetch()) json(404, ['error' => 'Sucursal no encontrada']);
+            if (!Auth::sucursalPermitida($pedida) && !Auth::modoInstalacion()) {
+                json(403, ['error' => 'No tenés acceso a esa sucursal']);
+            }
+            $sucursal_id = $pedida;
+        }
+        Sucursal::requireOperativa($sucursal_id);
+
         $orden = (int)$db->query("SELECT COALESCE(MAX(orden), 0) + 1 FROM cajas")->fetchColumn();
 
-        $db->prepare("INSERT INTO cajas (nombre, tipo, activo, orden) VALUES (?, ?, 1, ?)")
-           ->execute([$nombre, $tipo, $orden]);
+        $db->prepare("INSERT INTO cajas (sucursal_id, nombre, tipo, activo, orden) VALUES (?, ?, ?, 1, ?)")
+           ->execute([$sucursal_id, $nombre, $tipo, $orden]);
 
         json(200, ['ok' => true, 'id' => (int)$db->lastInsertId()]);
     }

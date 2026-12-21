@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { apiUrl } from '$lib/api';
 	import { guardarSesion, nombreDispositivo, type Sesion, type Sucursal } from '$lib/session';
+	import { sucursalDePc, pcSinConfigurar, fijarSucursalPc, fijarSucursalEnServidor } from '$lib/operativa';
 
 	type Usuario = {
 		id: number;
@@ -10,8 +11,15 @@
 		permisos: Record<string, boolean>;
 		debe_cambiar_pin?: boolean;
 	};
-	type Caja = { id: number; nombre: string; sucursal_id: number };
-	type LoginData = { usuario: Usuario; token: string; sucursales: Sucursal[]; cajas: Caja[]; caja_default: Caja | null };
+	type Caja = { id: number; nombre: string; sucursal_id: number; tipo?: string };
+	type LoginData = {
+		usuario: Usuario;
+		token: string;
+		sucursales: Sucursal[];
+		cajas: Caja[];
+		caja_default: Caja | null;
+		multisucursal?: boolean;
+	};
 
 	let paso = $state<'nombre' | 'pin' | 'cambiar-pin' | 'caja' | 'sin-conexion'>('nombre');
 	let usuarios = $state<Usuario[]>([]);
@@ -22,6 +30,7 @@
 	let pinError = $state('');
 	let tokenSesion: string | null = null;
 	let sucursalesData: Sucursal[] = [];
+	let multisucursal = false;
 	let cajasDisponibles = $state<Caja[]>([]);
 	let cajasVacio = $state(false);
 	let nombreInputEl = $state<HTMLInputElement | null>(null);
@@ -153,6 +162,22 @@
 	}
 
 	function continuarLogin(data: LoginData) {
+		multisucursal = !!data.multisucursal;
+		// Modo multisucursal + PC fija a una sucursal: solo se ofrecen las
+		// cajas de esa sucursal. Si la PC fija apunta a una sucursal que este
+		// usuario no tiene (o sin cajas), se ofrecen todas para no dejarlo
+		// afuera — el servidor igual valida el acceso.
+		const pcSuc = multisucursal ? sucursalDePc() : null;
+		if (pcSuc !== null) {
+			const propias = data.cajas.filter((c) => (c.sucursal_id || 1) === pcSuc);
+			if (propias.length > 0) {
+				const def =
+					data.caja_default && (data.caja_default.sucursal_id || 1) === pcSuc
+						? data.caja_default
+						: (propias.find((c) => c.tipo === data.caja_default?.tipo) ?? null);
+				data = { ...data, cajas: propias, caja_default: def };
+			}
+		}
 		if (data.usuario.rol === 'admin' && data.caja_default) {
 			iniciarSesion(data.usuario, data.caja_default);
 			return;
@@ -197,9 +222,16 @@
 		}
 	}
 
-	function iniciarSesion(usuario: Usuario, caja: Caja) {
+	async function iniciarSesion(usuario: Usuario, caja: Caja) {
 		const sucursal =
 			sucursalesData.find((s) => s.id === (caja.sucursal_id || 1)) ?? sucursalesData[0] ?? null;
+		if (multisucursal && sucursal) {
+			// Primera vez en esta PC: queda fija a la sucursal de esta caja.
+			if (pcSinConfigurar()) fijarSucursalPc(sucursal.id);
+			// Sucursal activa de la sesión, del lado del servidor. Si falla
+			// no se bloquea el ingreso: el servidor usa un default válido.
+			await fijarSucursalEnServidor(sucursal.id, tokenSesion!);
+		}
 		const sesion: Sesion = {
 			usuario_id: usuario.id,
 			nombre: usuario.nombre,
@@ -210,7 +242,8 @@
 			sucursales: sucursalesData,
 			sucursal_id: sucursal?.id ?? 1,
 			deposito_id: sucursal?.deposito_principal_id ?? 1,
-			token: tokenSesion!
+			token: tokenSesion!,
+			multisucursal
 		};
 		guardarSesion(sesion);
 		goto('/');

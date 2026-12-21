@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class ChequesController {
 
@@ -129,7 +130,10 @@ class ChequesController {
         $cliente_id        = isset($b['cliente_id'])        && is_numeric($b['cliente_id'])        ? (int)$b['cliente_id']        : null;
         $cc_movimiento_id  = isset($b['cc_movimiento_id'])  && is_numeric($b['cc_movimiento_id'])  ? (int)$b['cc_movimiento_id']  : null;
         $proveedor_id      = isset($b['proveedor_id'])      && is_numeric($b['proveedor_id'])      ? (int)$b['proveedor_id']      : null;
-        $sucursal_id       = isset($b['sucursal_id'])       ? (int)$b['sucursal_id'] : 1;
+        // Sucursal de origen: la de la venta si viene de una, si no la activa
+        // de la sesión. No se toma del body (el navegador no decide esto).
+        // La cartera de cheques es global; esto solo registra el origen.
+        $sucursal_id       = $venta_id ? Sucursal::deVenta($venta_id) : Sucursal::activa();
 
         if (!in_array($tipo, ['recibido','emitido'], true))              json(400, ['error' => 'tipo debe ser recibido o emitido']);
         if ($numero === '')                                               json(400, ['error' => 'numero es requerido']);
@@ -208,9 +212,9 @@ class ChequesController {
 
             $db->prepare("
                 INSERT INTO cuenta_corriente_movimientos
-                    (entidad_tipo, entidad_id, tipo, monto, fecha, observaciones, medio_pago, pago_datos)
-                VALUES ('proveedor', ?, 'pago', ?, ?, ?, 'cheque', ?)
-            ")->execute([$proveedor_id, (float)$chq['monto'], $fecha, $obsCC, $pd]);
+                    (entidad_tipo, entidad_id, tipo, monto, fecha, observaciones, medio_pago, pago_datos, sucursal_id)
+                VALUES ('proveedor', ?, 'pago', ?, ?, ?, 'cheque', ?, ?)
+            ")->execute([$proveedor_id, (float)$chq['monto'], $fecha, $obsCC, $pd, Sucursal::activa()]);
 
             $cc_mov_id = (int)$db->lastInsertId();
 

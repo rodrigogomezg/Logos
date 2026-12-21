@@ -7,7 +7,8 @@
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
 	import { leerSesion } from '$lib/session';
-	import { cajaOperativaId } from '$lib/operativa';
+	import { cajaOperativaId, sucursalActivaInactiva } from '$lib/operativa';
+	const sucursalInactiva = sucursalActivaInactiva();
 	import { preguntarOcultarDescuentos } from '$lib/descuento-prompt';
 	import { setTourSteps, type TourStep } from '$lib/tour';
 
@@ -1538,6 +1539,19 @@
 	<title>Logos — POS</title>
 </svelte:head>
 
+{#if sucursalInactiva}
+	<!-- Sucursal desactivada: no puede vender (el servidor también lo rechaza),
+	     pero sí consultar sus operaciones desde Ventas y los reportes. -->
+	<div class="pos-suc-inactiva" role="alertdialog" aria-labelledby="pos-suc-inactiva-titulo">
+		<div class="pos-suc-inactiva-box">
+			<div id="pos-suc-inactiva-titulo" class="pos-suc-inactiva-titulo">Sucursal desactivada</div>
+			<p>Esta sucursal está desactivada: no se pueden registrar ventas ni abrir caja.</p>
+			<p>Sus operaciones se pueden seguir consultando.</p>
+			<a class="btn btn-primary" href="/ventas">Ver ventas</a>
+		</div>
+	</div>
+{/if}
+
 <div class="top-bar">
 	<div class="tb-cliente">
 		<label for="input-cliente">Cliente <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px">(F4)</span></label>
@@ -2401,4 +2415,10 @@
 	.uv-total { font-size: 18px; font-weight: 800; color: var(--neo-success); }
 	.uv-btns { display: flex; gap: 6px; }
 	.uv-btn { flex: 1; padding: 6px 8px; border-radius: var(--neo-r-xs); border: none; background: var(--neo-bg); box-shadow: var(--neo-e1); font-size: 11px; font-weight: 600; color: var(--neo-success); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; font-family: inherit; }
+
+	.pos-suc-inactiva { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+	.pos-suc-inactiva-box { background: var(--neo-bg); border-radius: var(--neo-r-xs); box-shadow: var(--neo-e1); padding: 24px 28px; max-width: 420px; text-align: center; }
+	.pos-suc-inactiva-titulo { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+	.pos-suc-inactiva-box p { margin: 0 0 8px; }
+	.pos-suc-inactiva-box .btn { margin-top: 10px; display: inline-block; }
 </style>

@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class SucursalesController {
 
@@ -27,6 +28,12 @@ class SucursalesController {
 
     public function crear(): void {
         Auth::requireAdmin();
+        // Agregar una sucursal implica el modo multisucursal, y ese modo lo
+        // habilita solo soporte / el Hub (decisión 15/12/2026): cada sucursal
+        // nueva tiene un cargo extra y se da de alta primero en el Hub.
+        if (!Sucursal::modoMulti()) {
+            json(403, ['error' => 'Para agregar sucursales hay que habilitar el modo multisucursal. Contactá a soporte.']);
+        }
         $body   = json_decode(file_get_contents('php://input'), true) ?? [];
         $nombre = trim($body['nombre'] ?? '');
         if ($nombre === '') json(400, ['error' => 'nombre es requerido']);
@@ -75,6 +82,14 @@ class SucursalesController {
             $params[] = $body['punto_venta'] !== '' && $body['punto_venta'] !== null ? (int)$body['punto_venta'] : null;
         }
         if (array_key_exists('activo', $body)) {
+            // Siempre tiene que quedar al menos una sucursal activa operando.
+            if (!$body['activo']) {
+                $otras = $db->prepare("SELECT COUNT(*) FROM sucursales WHERE activo = 1 AND id <> ?");
+                $otras->execute([$id]);
+                if ((int)$otras->fetchColumn() === 0) {
+                    json(409, ['error' => 'Tiene que quedar al menos una sucursal activa. No se puede desactivar la única.']);
+                }
+            }
             $sets[]   = 'activo = ?';
             $params[] = $body['activo'] ? 1 : 0;
         }
@@ -91,6 +106,14 @@ class SucursalesController {
         $check = $db->prepare("SELECT id FROM sucursales WHERE id = ?");
         $check->execute([$id]);
         if (!$check->fetch()) json(404, ['error' => 'Sucursal no encontrada']);
+
+        // La sucursal 1 no se elimina nunca: es el DEFAULT de sucursal_id en
+        // cajas, ventas, compras, turnos, cierres, movimientos, CC y bitácora.
+        // Borrarla rompería por FK cualquier INSERT que dependa de ese default.
+        // Se puede renombrar o desactivar (si queda otra activa).
+        if ($id === 1) {
+            json(409, ['error' => 'La sucursal principal no se puede eliminar. Podés renombrarla o desactivarla.']);
+        }
 
         // Tiene que quedar siempre al menos una — varias tablas dependen de
         // que exista sucursal_id=1 (ver schema_limpio.sql, comentario del

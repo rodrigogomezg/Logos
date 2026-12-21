@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class DevolucionesController {
 
@@ -188,9 +189,9 @@ class DevolucionesController {
 
             $db->prepare("
                 INSERT INTO cuenta_corriente_movimientos
-                    (entidad_tipo, entidad_id, tipo, monto, referencia_id, observaciones, fecha)
-                VALUES ('cliente', ?, 'pago', ?, ?, ?, CURDATE())
-            ")->execute([$cliente_id, $monto_total, $dev_id, $observaciones]);
+                    (entidad_tipo, entidad_id, tipo, monto, referencia_id, observaciones, fecha, sucursal_id)
+                VALUES ('cliente', ?, 'pago', ?, ?, ?, CURDATE(), ?)
+            ")->execute([$cliente_id, $monto_total, $dev_id, $observaciones, Sucursal::activa()]);
 
             $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente - ? WHERE id = ?")
                ->execute([$monto_total, $cliente_id]);

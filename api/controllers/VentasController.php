@@ -5,6 +5,7 @@ require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/Configuracion.php';
 require_once __DIR__ . '/../helpers/Validadores.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class VentasController {
 
@@ -260,8 +261,8 @@ class VentasController {
 
             // 5. Registrar CC nuevo
             if ($monto_cc_nuevo > 0 && $cli_id_nuevo !== null) {
-                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha) VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())")
-                   ->execute([$cli_id_nuevo, $monto_cc_nuevo, $id]);
+                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id) VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)")
+                   ->execute([$cli_id_nuevo, $monto_cc_nuevo, $id, Sucursal::deVenta($id)]);
                 $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$monto_cc_nuevo, $cli_id_nuevo]);
             }
@@ -478,6 +479,10 @@ class VentasController {
 
         $deposito_id = (int)($original['deposito_id'] ?? 1);
         $usuario_id  = Auth::usuarioActual()['id'] ?? null;
+        // La NC se puede emitir desde cualquier caja (decisión 15/12/2026):
+        // queda en la sucursal de la caja que la emite, o en la activa si va a CC.
+        $sucursal_nc = Sucursal::deCaja($forma === 'caja' ? $caja_id : null);
+        Sucursal::requireOperativa($sucursal_nc);
 
         // Insertar NC en ventas + ítems + efecto en caja/CC
         try {
@@ -488,8 +493,8 @@ class VentasController {
             $db->prepare("
                 INSERT INTO ventas
                     (fecha, cliente_id, total, tipo_comprobante, tipo_pago, estado,
-                     observaciones, cbte_asoc_tipo, cbte_asoc_pto_vta, cbte_asoc_nro, usuario_id, caja_id)
-                VALUES (CURDATE(), ?, ?, ?, ?, 'completado', ?, ?, ?, ?, ?, ?)
+                     observaciones, cbte_asoc_tipo, cbte_asoc_pto_vta, cbte_asoc_nro, usuario_id, caja_id, sucursal_id)
+                VALUES (CURDATE(), ?, ?, ?, ?, 'completado', ?, ?, ?, ?, ?, ?, ?)
             ")->execute([
                 $original['cliente_id'],
                 $total_nc,
@@ -501,6 +506,7 @@ class VentasController {
                 $nro_original,
                 $usuario_id,
                 $forma === 'caja' ? $caja_id : null,
+                $sucursal_nc,
             ]);
             $nc_id = (int)$db->lastInsertId();
 
@@ -532,18 +538,18 @@ class VentasController {
                 $obsCc = "NC {$tipo_nc} — Venta N°{$obsNumOrig}" . ($motivo ? " — {$motivo}" : '');
                 $db->prepare("
                     INSERT INTO cuenta_corriente_movimientos
-                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, observaciones, fecha)
-                    VALUES ('cliente', ?, 'pago', ?, ?, ?, CURDATE())
-                ")->execute([$original['cliente_id'], $total_nc, $nc_id, $obsCc]);
+                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, observaciones, fecha, sucursal_id)
+                    VALUES ('cliente', ?, 'pago', ?, ?, ?, CURDATE(), ?)
+                ")->execute([$original['cliente_id'], $total_nc, $nc_id, $obsCc, $sucursal_nc]);
 
                 $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente - ? WHERE id = ?")
                    ->execute([$total_nc, $original['cliente_id']]);
             } else {
                 $obsCaja = "NC {$tipo_nc} — Venta N°{$obsNumOrig}" . ($original['cliente_nombre'] ? " ({$original['cliente_nombre']})" : '');
                 $db->prepare("
-                    INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
-                    VALUES (?, 'retiro', ?, ?, ?, ?, NOW())
-                ")->execute([$turno_id, $medio_pago, $total_nc, $obsCaja, $usuario_id]);
+                    INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, monto, motivo, usuario_id, creado_en)
+                    VALUES (?, ?, 'retiro', ?, ?, ?, ?, NOW())
+                ")->execute([$sucursal_nc, $turno_id, $medio_pago, $total_nc, $obsCaja, $usuario_id]);
             }
 
             $db->commit();
@@ -808,20 +814,16 @@ class VentasController {
 
         // Si la caja es de tipo venta, exigir un turno abierto
         $turno_id    = null;
-        $sucursal_id = 1;
-        $deposito_id = 1;
+        // Sucursal de la caja (sin caja: la activa) y su depósito principal,
+        // de donde se descuenta el stock.
+        $sucursal_id = Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_id);
+        $deposito_id = Sucursal::depositoPrincipal($sucursal_id);
         if ($caja_id !== null) {
-            $stmt = $db->prepare("SELECT tipo, sucursal_id FROM cajas WHERE id = ?");
+            $stmt = $db->prepare("SELECT tipo FROM cajas WHERE id = ?");
             $stmt->execute([$caja_id]);
             $caja = $stmt->fetch();
             if ($caja) {
-                $sucursal_id = (int)($caja['sucursal_id'] ?? 1);
-                // Depósito principal de la sucursal (de donde se descuenta stock)
-                $dep = $db->prepare("SELECT id FROM depositos WHERE sucursal_id = ? AND es_principal = 1 LIMIT 1");
-                $dep->execute([$sucursal_id]);
-                $depRow = $dep->fetch();
-                if ($depRow) $deposito_id = (int)$depRow['id'];
-
                 if ($caja['tipo'] === 'venta') {
                     $stmt = $db->prepare("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'");
                     $stmt->execute([$caja_id]);
@@ -1022,10 +1024,10 @@ class VentasController {
 
                 $stmt = $db->prepare("
                     INSERT INTO cuenta_corriente_movimientos
-                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha)
-                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())
+                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id)
+                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)
                 ");
-                $stmt->execute([$cliente_id, $monto_cc, $venta_id]);
+                $stmt->execute([$cliente_id, $monto_cc, $venta_id, $sucursal_id]);
 
                 $stmt = $db->prepare("
                     UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?
@@ -1304,8 +1306,8 @@ class VentasController {
                     ]);
                 }
 
-                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha) VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())")
-                   ->execute([$nuevo_cliente_id, $monto_cc_nuevo, $id]);
+                $db->prepare("INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id) VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)")
+                   ->execute([$nuevo_cliente_id, $monto_cc_nuevo, $id, Sucursal::deVenta($id)]);
                 $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$monto_cc_nuevo, $nuevo_cliente_id]);
             }
@@ -1439,19 +1441,13 @@ class VentasController {
         $caja_id         = isset($body['caja_id']) && is_numeric($body['caja_id']) ? (int)$body['caja_id'] : null;
         $usuario_id      = Auth::usuarioActual()['id'] ?? null;
         $turno_id        = null;
-        $sucursal_id_uni = 1;
-        $deposito_id_uni = 1;
+        $sucursal_id_uni = Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_id_uni);
+        $deposito_id_uni = Sucursal::depositoPrincipal($sucursal_id_uni);
         if ($caja_id !== null) {
-            $stmt = $db->prepare("SELECT tipo, sucursal_id FROM cajas WHERE id = ?");
+            $stmt = $db->prepare("SELECT tipo FROM cajas WHERE id = ?");
             $stmt->execute([$caja_id]);
             $caja = $stmt->fetch();
-            if ($caja) {
-                $sucursal_id_uni = (int)($caja['sucursal_id'] ?? 1);
-                $depUniRow = $db->prepare("SELECT id FROM depositos WHERE sucursal_id = ? AND es_principal = 1 LIMIT 1");
-                $depUniRow->execute([$sucursal_id_uni]);
-                $depUniData = $depUniRow->fetch();
-                if ($depUniData) $deposito_id_uni = (int)$depUniData['id'];
-            }
             if ($caja && $caja['tipo'] === 'venta') {
                 $stmt = $db->prepare("SELECT id FROM caja_turnos WHERE caja_id = ? AND estado = 'abierto'");
                 $stmt->execute([$caja_id]);
@@ -1547,9 +1543,9 @@ class VentasController {
             if ($tipo_pago === 'cc' && $cliente_id) {
                 $db->prepare("
                     INSERT INTO cuenta_corriente_movimientos
-                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha)
-                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())
-                ")->execute([$cliente_id, $total_final, $nueva_id]);
+                        (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id)
+                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)
+                ")->execute([$cliente_id, $total_final, $nueva_id, $sucursal_id_uni]);
                 $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$total_final, $cliente_id]);
             }
@@ -1727,9 +1723,9 @@ class VentasController {
             $monto_cc = $this->montoCC($venta['tipo_pago'], (float)$venta['total'], $pagos_venta);
             if ($monto_cc > 0 && $venta['cliente_id']) {
                 $db->prepare("
-                    INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha)
-                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE())
-                ")->execute([(int)$venta['cliente_id'], $monto_cc, $id]);
+                    INSERT INTO cuenta_corriente_movimientos (entidad_tipo, entidad_id, tipo, monto, referencia_id, fecha, sucursal_id)
+                    VALUES ('cliente', ?, 'cargo', ?, ?, CURDATE(), ?)
+                ")->execute([(int)$venta['cliente_id'], $monto_cc, $id, Sucursal::deVenta($id)]);
                 $db->prepare("UPDATE clientes SET saldo_cuenta_corriente = saldo_cuenta_corriente + ? WHERE id = ?")
                    ->execute([$monto_cc, (int)$venta['cliente_id']]);
             }

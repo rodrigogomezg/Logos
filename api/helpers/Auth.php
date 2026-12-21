@@ -37,14 +37,23 @@ class Auth {
         if ($token === '' || strlen($token) > 128) return self::$usuario = null;
 
         $hash = hash('sha256', $token);
-        $stmt = DB::get()->prepare("
-            SELECT u.id, u.nombre, u.rol, u.permisos, u.sucursal_ids, s.id AS sesion_id,
+        // sesiones.sucursal_id llega con la migración 83. Si por algún motivo
+        // esa migración no corrió, NO se puede cortar el login de nadie por
+        // eso (regla dura de CLAUDE.md): se reintenta sin la columna.
+        $sql = "
+            SELECT u.id, u.nombre, u.rol, u.permisos, u.sucursal_ids, s.id AS sesion_id, %s
                    (s.ultimo_uso < DATE_SUB(NOW(), INTERVAL 10 MINUTE)) AS refrescar
             FROM sesiones s
             JOIN usuarios u ON u.id = s.usuario_id
             WHERE s.token_hash = ? AND s.expira > NOW() AND u.activo = 1
-        ");
-        $stmt->execute([$hash]);
+        ";
+        try {
+            $stmt = DB::get()->prepare(sprintf($sql, 's.sucursal_id AS sesion_sucursal_id,'));
+            $stmt->execute([$hash]);
+        } catch (\PDOException $e) {
+            $stmt = DB::get()->prepare(sprintf($sql, 'NULL AS sesion_sucursal_id,'));
+            $stmt->execute([$hash]);
+        }
         $fila = $stmt->fetch();
         if (!$fila) return self::$usuario = null;
 
@@ -61,6 +70,8 @@ class Auth {
             'rol'          => $fila['rol'],
             'permisos'     => json_decode((string)($fila['permisos'] ?? ''), true) ?: [],
             'sucursal_ids' => json_decode((string)($fila['sucursal_ids'] ?? ''), true),
+            'sesion_id'          => (int)$fila['sesion_id'],
+            'sesion_sucursal_id' => $fila['sesion_sucursal_id'] !== null ? (int)$fila['sesion_sucursal_id'] : null,
         ];
     }
 
