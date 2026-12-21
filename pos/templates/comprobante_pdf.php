@@ -268,6 +268,10 @@ if ($tieneCae && $tieneQrMp) {
       <img src="<?= cp_esc($logo) ?>" alt="">
       <div class="cab-empresa">
         <strong><?= cp_esc($config['razon_social']) ?></strong>
+        <?php // Multisucursal: nombre de fantasía de la sucursal (o el de la empresa). Modo apagado: no se agrega nada.
+        if (!empty($config['sucursal_id']) && !empty($config['nombre_fantasia']) && $config['nombre_fantasia'] !== $config['razon_social']): ?>
+        <?= cp_esc($config['nombre_fantasia']) ?><br>
+        <?php endif; ?>
         CUIT: <?= cp_esc(cp_cuit($config['cuit'])) ?> — <?= cp_esc($config['condicion_iva']) ?><br>
         <?= cp_esc($config['domicilio']) ?><br>
         IIBB: <?= cp_esc($config['iibb']) ?> — Tel: <?= cp_esc($config['telefono']) ?><br>
@@ -290,7 +294,11 @@ if ($tieneCae && $tieneQrMp) {
             ? sprintf('%08d', (int)$venta['numero_afip'])
             : $venta['numero'];
         ?>
+        <?php if (empty($venta['numero_afip']) && !empty($venta['numero_es_interno'])): ?>
+        <div class="num">N° <?= cp_esc($venta['numero']) ?></div>
+        <?php else: ?>
         <div class="num">N° <?= cp_esc(sprintf('%04d', (int)$config['punto_venta'])) ?>-<?= cp_esc($numeroImpreso) ?></div>
+        <?php endif; ?>
         <div><span class="lbl">Fecha:</span> <?= cp_fecha($venta['fecha']) ?></div>
       </div>
     </td>

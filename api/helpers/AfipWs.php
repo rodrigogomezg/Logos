@@ -6,6 +6,8 @@
 // extensiones habilitadas en php.ini. El certificado y la clave (PEM) viven en la
 // tabla configuracion, subidos como .p12 desde Configuración → AFIP.
 
+require_once __DIR__ . '/Sucursal.php';
+
 class AfipException extends Exception {}
 
 class AfipWs {
@@ -94,7 +96,14 @@ class AfipWs {
         }
         $cuitEmisor = (int)preg_replace('/\D/', '', (string)$config['cuit']);
         if (!$cuitEmisor) throw new AfipException('El CUIT del negocio no está configurado.');
-        $ptoVta = (int)($config['punto_venta'] ?? 0);
+        // Punto de venta de la sucursal de la venta: el de la empresa, o el
+        // propio de la sucursal si lo tiene (multisucursal, decisiones F1/F8).
+        // Modo multisucursal apagado: siempre configuracion.punto_venta.
+        $emisor = Sucursal::datosEmisor($config, !empty($venta['id']) ? Sucursal::deVenta((int)$venta['id']) : null);
+        if ($emisor['punto_venta_falta']) {
+            throw new AfipException('Esta sucursal tiene punto de venta propio pero no está cargado. Completalo en Configuración → Sucursales.');
+        }
+        $ptoVta = (int)($emisor['punto_venta'] ?? 0);
         if ($ptoVta < 1) throw new AfipException('El punto de venta no está configurado.');
 
         $cuitReceptor = (int)preg_replace('/\D/', '', (string)($venta['cliente_cuit'] ?? ''));

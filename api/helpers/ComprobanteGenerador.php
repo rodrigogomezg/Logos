@@ -3,6 +3,8 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/Configuracion.php';
 require_once __DIR__ . '/AfipQr.php';
+require_once __DIR__ . '/Numerador.php';
+require_once __DIR__ . '/Sucursal.php';
 
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
@@ -26,7 +28,7 @@ class ComprobanteGenerador {
         $stmt = $db->prepare("
             SELECT
                 v.id,
-                LPAD(v.id, 8, '0')  AS numero,
+                " . Numerador::sql('v') . "  AS numero,
                 v.fecha,
                 v.tipo_comprobante,
                 v.tipo_pago,
@@ -39,6 +41,8 @@ class ComprobanteGenerador {
                 v.cae,
                 v.cae_vencimiento,
                 v.mp_init_point,
+                v.sucursal_id,
+                v.punto_venta       AS venta_punto_venta,
                 c.id                AS cliente_id,
                 c.nombre            AS cliente_nombre,
                 c.cuit              AS cliente_cuit,
@@ -90,7 +94,21 @@ class ComprobanteGenerador {
         }
         unset($item);
 
-        $config = Configuracion::get();
+        // Encabezado con los datos de la sucursal de la venta (campo por campo,
+        // fallback a la empresa). Modo multisucursal apagado: config intacta.
+        $config = Sucursal::datosEmisor(Configuracion::get(), (int)$venta['sucursal_id']);
+        // Multisucursal: una factura ya autorizada se imprime con el punto de
+        // venta con el que ARCA la autorizó, aunque después cambie la
+        // configuración de la sucursal. (Modo apagado: igual que siempre.)
+        $venta['numero_es_interno'] = false;
+        if (Sucursal::modoMulti()) {
+            if (!empty($venta['numero_afip']) && (int)$venta['venta_punto_venta'] > 0) {
+                $config['punto_venta'] = (int)$venta['venta_punto_venta'];
+            }
+            // Número interno por sucursal ('0002-00000123'): ya trae el
+            // prefijo, no se le antepone el punto de venta.
+            $venta['numero_es_interno'] = (bool)preg_match('/^\d{4}-\d{8}$/', (string)$venta['numero']);
+        }
         $venta['qr_data_uri'] = AfipQr::generar($venta, $config);
 
         $venta['mp_qr_data_uri'] = null;

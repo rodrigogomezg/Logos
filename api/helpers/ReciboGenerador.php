@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/Configuracion.php';
+require_once __DIR__ . '/Sucursal.php';
 
 class ReciboGenerador {
 
@@ -19,7 +20,7 @@ class ReciboGenerador {
         // 1. Movimiento
         $stmt = $db->prepare("
             SELECT id, tipo, monto, fecha, medio_pago, pago_datos, observaciones,
-                   entidad_tipo, entidad_id
+                   entidad_tipo, entidad_id, sucursal_id
             FROM cuenta_corriente_movimientos
             WHERE id = ?
         ");
@@ -73,10 +74,13 @@ class ReciboGenerador {
         $mov['asignaciones'] = $asignaciones;
 
         // 4. Config empresa + número de recibo PPPP-NNNNNNNN
-        $config  = Configuracion::get();
-        $nRecibo = sprintf('%04d', (int)($config['punto_venta'] ?? 1))
+        // El número de recibo sigue con el punto de venta de la empresa (es el
+        // mismo que arma la pantalla de CC); el encabezado toma los datos de la
+        // sucursal donde se cobró (multisucursal; modo apagado: igual que antes).
+        $nRecibo = sprintf('%04d', (int)(Configuracion::get()['punto_venta'] ?? 1))
                  . '-'
                  . sprintf('%08d', $movId);
+        $config  = Sucursal::datosEmisor(Configuracion::get(), (int)($mov['sucursal_id'] ?? 1));
 
         // 5. Renderizar plantilla → dompdf
         ob_start();

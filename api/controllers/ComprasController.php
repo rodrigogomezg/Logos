@@ -6,6 +6,7 @@ require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/ReglasPrecioHelper.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Numerador.php';
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -48,7 +49,7 @@ class ComprasController {
         $params[] = $offset;
 
         $stmt = DB::get()->prepare("
-            SELECT c.id, LPAD(c.id, 8, '0') AS numero, c.fecha, c.total, c.estado,
+            SELECT c.id, " . Numerador::sql('c', 'compras') . " AS numero, c.fecha, c.total, c.estado,
                    c.tipo_comprobante, c.numero_comprobante, c.tipo_pago,
                    p.id AS proveedor_id, p.nombre AS proveedor_nombre
             FROM compras c
@@ -65,7 +66,7 @@ class ComprasController {
         $db = DB::get();
 
         $stmt = $db->prepare("
-            SELECT c.id, LPAD(c.id, 8, '0') AS numero, c.fecha, c.total, c.estado,
+            SELECT c.id, " . Numerador::sql('c', 'compras') . " AS numero, c.fecha, c.total, c.estado,
                    c.tipo_comprobante, c.numero_comprobante, c.subtotal, c.iva_monto,
                    c.percepcion_iibb_porcentaje, c.percepcion_iibb_monto,
                    c.descuento_general_porcentaje, c.descuento_general_monto,
@@ -352,6 +353,7 @@ class ComprasController {
                 $actualiza_stock ? 1 : 0, $actualiza_costos ? 1 : 0, $tipo_pago, $sucursal_id,
             ]);
             $compra_id = (int)$db->lastInsertId();
+            $numero_compra = Numerador::asignar($db, 'compras', $compra_id) ?? str_pad((string)$compra_id, 8, '0', STR_PAD_LEFT);
 
             foreach ($items_data as $item) {
                 $db->prepare("
@@ -425,7 +427,7 @@ class ComprasController {
             $db->commit();
             json(201, [
                 'id'          => $compra_id,
-                'numero'      => str_pad($compra_id, 8, '0', STR_PAD_LEFT),
+                'numero'      => $numero_compra,
                 'total'       => $total,
                 'proveedor_id' => $proveedor_id,
             ]);
@@ -791,7 +793,9 @@ class ComprasController {
                 'proveedor_id' => $proveedor_id,
             ]);
 
-            json(200, ['id' => $id, 'numero' => str_pad($id, 8, '0', STR_PAD_LEFT), 'total' => $total, 'proveedor_id' => $proveedor_id]);
+            $numStmt = $db->prepare("SELECT " . Numerador::sql('c', 'compras') . " FROM compras c WHERE c.id = ?");
+            $numStmt->execute([$id]);
+            json(200, ['id' => $id, 'numero' => $numStmt->fetchColumn() ?: str_pad((string)$id, 8, '0', STR_PAD_LEFT), 'total' => $total, 'proveedor_id' => $proveedor_id]);
 
         } catch (Throwable $e) {
             $db->rollBack();

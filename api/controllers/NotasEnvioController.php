@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Numerador.php';
 
 class NotasEnvioController {
 
@@ -171,6 +172,7 @@ class NotasEnvioController {
                             $sucursalId,
                         ]);
                         $cbteVentaId = (int)$db->lastInsertId();
+                        Numerador::asignar($db, 'ventas', $cbteVentaId);
                     }
                 }
             }
@@ -249,7 +251,7 @@ class NotasEnvioController {
         $stmt = $db->prepare("
             SELECT ne.id, ne.venta_id, ne.numero, ne.fecha_emision, ne.fecha_entrega,
                    ne.transportista, ne.envio_precio, ne.envio_direccion, ne.observaciones,
-                   LPAD(v.id, 8, '0') AS venta_numero, v.fecha AS venta_fecha,
+                   " . Numerador::sql('v') . " AS venta_numero, v.fecha AS venta_fecha,
                    v.tipo_comprobante,
                    c.nombre AS cliente_nombre, c.cuit AS cliente_cuit,
                    c.domicilio AS cliente_domicilio, c.telefono AS cliente_telefono
@@ -341,7 +343,8 @@ class NotasEnvioController {
         $nota['venta_items'] = $ventaItems;
 
         require_once __DIR__ . '/../helpers/Configuracion.php';
-        $config = Configuracion::get();
+        // Encabezado con los datos de la sucursal de la venta (multisucursal).
+        $config = Sucursal::datosEmisor(Configuracion::get(), Sucursal::deVenta((int)$nota['venta_id']));
 
         ob_start();
         require __DIR__ . '/../../pos/templates/nota_envio_pdf.php';

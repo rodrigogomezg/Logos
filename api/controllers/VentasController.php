@@ -6,6 +6,7 @@ require_once __DIR__ . '/../helpers/Configuracion.php';
 require_once __DIR__ . '/../helpers/Validadores.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Numerador.php';
 
 class VentasController {
 
@@ -509,6 +510,7 @@ class VentasController {
                 $sucursal_nc,
             ]);
             $nc_id = (int)$db->lastInsertId();
+            Numerador::asignar($db, 'ventas', $nc_id);
 
             $insItem = $db->prepare("
                 INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario)
@@ -688,7 +690,7 @@ class VentasController {
         if ($monto_max !== null){ $where[] = 'v.total <= ?';             $params[] = $monto_max;        }
         if ($q !== '') {
             $like    = '%' . $q . '%';
-            $where[] = '(c.nombre LIKE ? OR LPAD(v.id,8,"0") LIKE ? OR CAST(FLOOR(v.total) AS CHAR) LIKE ?)';
+            $where[] = '(c.nombre LIKE ? OR ' . Numerador::sql('v') . ' LIKE ? OR CAST(FLOOR(v.total) AS CHAR) LIKE ?)';
             $params[] = $like; $params[] = $like; $params[] = $like;
         }
 
@@ -742,7 +744,7 @@ class VentasController {
         $params[] = $offset;
 
         $stmt = DB::get()->prepare("
-            SELECT v.id, LPAD(v.id, 8, '0') AS numero,
+            SELECT v.id, " . Numerador::sql('v') . " AS numero,
                    v.fecha, v.tipo_comprobante, v.tipo_pago, v.total, v.estado, v.cae, v.afip_error,
                    v.observaciones, v.origen_descripcion, v.envio_precio, v.envio_direccion,
                    v.cliente_id, c.nombre AS cliente_nombre,
@@ -961,6 +963,7 @@ class VentasController {
             ");
             $stmt->execute([$fecha, $cliente_id, $total, $tipo_comprobante, $tipo_pago, $observaciones, $envio_precio, $envio_direccion, $caja_id, $usuario_id, $turno_id, $sucursal_id, $vendedor_id]);
             $venta_id = (int)$db->lastInsertId();
+            Numerador::asignar($db, 'ventas', $venta_id);
 
             foreach ($items_validados as $item) {
                 // 2. Insertar ítems
@@ -1518,6 +1521,7 @@ class VentasController {
                          $envio_total > 0 ? $envio_total : null, $envios_detalle,
                          $caja_id, $usuario_id, $turno_id, $sucursal_id_uni]);
             $nueva_id = (int)$db->lastInsertId();
+            Numerador::asignar($db, 'ventas', $nueva_id);
 
             // Insertar ítems, descontar stock, movimientos
             foreach ($items_finales as $item) {
@@ -1561,7 +1565,7 @@ class VentasController {
 
     private function loadVenta(int $id, PDO $db): ?array {
         $stmt = $db->prepare("
-            SELECT v.id, LPAD(v.id,8,'0') AS numero, v.fecha, v.tipo_comprobante,
+            SELECT v.id, " . Numerador::sql('v') . " AS numero, v.fecha, v.tipo_comprobante,
                    v.tipo_pago, v.total, v.observaciones, v.cliente_id, v.envio_precio
             FROM ventas v WHERE v.id = ?
         ");
@@ -1750,7 +1754,7 @@ class VentasController {
         $stmt = $db->prepare("
             SELECT
                 v.id,
-                LPAD(v.id, 8, '0')  AS numero,
+                " . Numerador::sql('v') . "  AS numero,
                 v.fecha,
                 v.tipo_comprobante,
                 v.tipo_pago,
@@ -2064,7 +2068,7 @@ class VentasController {
         if ($caja_id)            { $where[] = 'v.caja_id = ?';          $params[] = $caja_id; }
 
         $stmt = DB::get()->prepare("
-            SELECT v.id, LPAD(v.id,8,'0') AS numero, v.fecha, v.tipo_comprobante, v.tipo_pago,
+            SELECT v.id, " . Numerador::sql('v') . " AS numero, v.fecha, v.tipo_comprobante, v.tipo_pago,
                    v.total, v.estado, v.cae,
                    c.nombre AS cliente_nombre, cj.nombre AS caja_nombre, v.observaciones
             FROM ventas v

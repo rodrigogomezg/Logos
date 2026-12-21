@@ -10,8 +10,8 @@
 	type Vista = 'negocio' | 'contables' | 'avanzado';
 	type Config = Record<string, unknown>;
 	type Caja = { id: number; nombre: string; tipo: 'venta' | 'compra'; activo: boolean | number };
-	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number };
-	type Deposito = { id: number; nombre: string; descripcion: string | null; es_principal: boolean | number; activo: boolean | number };
+	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean };
+	type Deposito = { id: number; nombre: string; descripcion: string | null; es_principal: boolean | number; es_central?: boolean; sucursal_id?: number; activo: boolean | number };
 	type Usuario = { id: number; nombre: string; rol: 'admin' | 'user'; activo: boolean | number; sucursal_ids: number[] | null; permisos: Record<string, boolean> | null };
 	type PosnetTerminal = { nombre: string };
 	type BackupOpt = { nombre: string; origen: string; modificado: string; tamano: number };
@@ -749,7 +749,7 @@
 	}
 	let sucursales = $state<Sucursal[]>([]);
 	let sucActivaId = $state<number | null>(null);
-	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', punto_venta: '', activo: true });
+	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', iibb: '', website: '', punto_venta: '', pv_propio: false, activo: true });
 	let depositos = $state<Deposito[]>([]);
 	let depositosCargando = $state(false);
 
@@ -760,7 +760,10 @@
 			domicilio: s?.domicilio || '',
 			telefono: s?.telefono || '',
 			email: s?.email || '',
+			iibb: s?.iibb || '',
+			website: s?.website || '',
 			punto_venta: s?.punto_venta != null ? String(s.punto_venta) : '',
+			pv_propio: !!s?.pv_propio,
 			activo: s === null || !!s.activo
 		};
 	}
@@ -822,7 +825,7 @@
 
 	let guardandoSucursal = $state(false);
 	async function guardarSucursal() {
-		const body = {
+		const body: Record<string, unknown> = {
 			nombre: sucForm.nombre.trim(),
 			nombre_fantasia: sucForm.nombre_fantasia.trim() || null,
 			domicilio: sucForm.domicilio.trim() || null,
@@ -831,6 +834,17 @@
 			punto_venta: sucForm.punto_venta || null,
 			activo: sucForm.activo
 		};
+		// Datos propios para los comprobantes y punto de venta compartido o
+		// propio: solo tienen efecto en modo multisucursal, y solo ahí se muestran.
+		if (modoMulti) {
+			body.iibb = sucForm.iibb.trim() || null;
+			body.website = sucForm.website.trim() || null;
+			body.pv_propio = sucForm.pv_propio;
+			if (sucForm.pv_propio && !String(sucForm.punto_venta).trim()) {
+				toast_('Cargá el punto de venta propio de la sucursal, o elegí usar el de la empresa', 'err');
+				return;
+			}
+		}
 		if (!body.nombre) {
 			toast_('El nombre de la sucursal es requerido', 'err');
 			return;
@@ -845,9 +859,11 @@
 				toast_(data.error || 'Error al guardar la sucursal', 'err');
 				return;
 			}
+			const eraNueva = !sucActivaId;
 			sucActivaId = sucActivaId || data.id;
 			await cargarSucursales();
-			toast_('Sucursal guardada', 'ok');
+			if (eraNueva) await cargarCajas();
+			toast_(eraNueva ? 'Sucursal creada, con su caja y su depósito' : 'Sucursal guardada', 'ok');
 		} finally {
 			guardandoSucursal = false;
 		}
@@ -857,7 +873,7 @@
 	async function eliminarSucursal() {
 		if (!sucActivaId) return;
 		const s = sucursales.find((x) => x.id === sucActivaId);
-		const ok = await confirmar(`Esto borra la sucursal "${s?.nombre ?? ''}" y su depósito. Solo se puede hacer si no tiene cajas, ventas, compras ni turnos registrados — si los tiene, desactivala en vez de borrarla.`, {
+		const ok = await confirmar(`Esto borra la sucursal "${s?.nombre ?? ''}", su caja y su depósito. Solo se puede hacer si no tiene ventas, compras ni turnos registrados — si los tiene, desactivala en vez de borrarla.`, {
 			titulo: 'Eliminar sucursal',
 			confirmLabel: 'Eliminar',
 			danger: true
@@ -888,10 +904,10 @@
 	// Modal Depósito
 	let modalDeposito = $state(false);
 	let editDepId = $state<number | null>(null);
-	let depForm = $state({ nombre: '', descripcion: '', activo: true });
+	let depForm = $state({ nombre: '', descripcion: '', activo: true, es_central: false });
 	function abrirModalDeposito(dep: Deposito | null = null) {
 		editDepId = dep?.id ?? null;
-		depForm = { nombre: dep?.nombre || '', descripcion: dep?.descripcion || '', activo: dep ? !!dep.activo : true };
+		depForm = { nombre: dep?.nombre || '', descripcion: dep?.descripcion || '', activo: dep ? !!dep.activo : true, es_central: !!dep?.es_central };
 		modalDeposito = true;
 	}
 	let guardandoDeposito = $state(false);
@@ -901,7 +917,8 @@
 			toast_('El nombre del depósito es requerido', 'err');
 			return;
 		}
-		const body = { nombre, descripcion: depForm.descripcion.trim() || null, activo: depForm.activo, sucursal_id: sucActivaId };
+		const body: Record<string, unknown> = { nombre, descripcion: depForm.descripcion.trim() || null, activo: depForm.activo, sucursal_id: sucActivaId };
+		if (modoMulti) body.es_central = depForm.es_central;
 		const url = editDepId ? `/sucursales/deposito/${editDepId}` : '/sucursales/deposito';
 		const method = editDepId ? 'PUT' : 'POST';
 		guardandoDeposito = true;
@@ -1409,8 +1426,26 @@
 								<div class="form-group"><label for="suc-f-domicilio">Domicilio</label><input id="suc-f-domicilio" type="text" class="form-input" bind:value={sucForm.domicilio} /></div>
 								<div class="form-group"><label for="suc-f-telefono">Teléfono</label><input id="suc-f-telefono" type="text" class="form-input" bind:value={sucForm.telefono} /></div>
 								<div class="form-group"><label for="suc-f-email">Email</label><input id="suc-f-email" type="email" class="form-input" bind:value={sucForm.email} /></div>
-								<div class="form-group"><label for="suc-f-pto">Punto de venta AFIP (override)</label><input id="suc-f-pto" type="number" class="form-input" placeholder="Dejar vacío para el global" bind:value={sucForm.punto_venta} /></div>
+								{#if modoMulti}
+									<div class="form-group"><label for="suc-f-iibb">IIBB</label><input id="suc-f-iibb" type="text" class="form-input" bind:value={sucForm.iibb} /></div>
+									<div class="form-group"><label for="suc-f-web">Web</label><input id="suc-f-web" type="text" class="form-input" bind:value={sucForm.website} /></div>
+									<div class="form-group">
+										<label for="suc-f-pvmodo">Punto de venta ARCA</label>
+										<select id="suc-f-pvmodo" class="form-input" value={sucForm.pv_propio ? 'propio' : 'empresa'} onchange={(e) => (sucForm.pv_propio = (e.target as HTMLSelectElement).value === 'propio')}>
+											<option value="empresa">El de la empresa ({cfgPuntoVenta})</option>
+											<option value="propio">Propio de esta sucursal</option>
+										</select>
+									</div>
+									{#if sucForm.pv_propio}
+										<div class="form-group"><label for="suc-f-pto">Número de punto de venta *</label><input id="suc-f-pto" type="number" min="1" class="form-input" placeholder="Ej: 2" bind:value={sucForm.punto_venta} /></div>
+									{/if}
+								{:else}
+									<div class="form-group"><label for="suc-f-pto">Punto de venta AFIP (override)</label><input id="suc-f-pto" type="number" class="form-input" placeholder="Dejar vacío para el global" bind:value={sucForm.punto_venta} /></div>
+								{/if}
 							</div>
+							{#if modoMulti}
+								<p class="suc-ayuda">Lo que dejes vacío se toma de los datos de la empresa al imprimir los comprobantes. Razón social, CUIT y condición de IVA son siempre los de la empresa.</p>
+							{/if}
 							<div class="suc-form-footer">
 								<label><input type="checkbox" bind:checked={sucForm.activo} /> Activa</label>
 								{#if sucActivaId !== null && sucActivaId !== 1 && sucursales.length > 1}
@@ -1434,11 +1469,13 @@
 											{#each depositos as d (d.id)}
 												<tr>
 													<td>{d.id}</td>
-													<td>{d.nombre}</td>
+													<td>{d.nombre}{#if d.es_central} <span class="badge ok" title="Lo usan todas las sucursales">Central</span>{/if}</td>
 													<td>{d.descripcion || '—'}</td>
 													<td>
 														{#if d.es_principal}
 															<span class="badge ok">Principal</span>
+														{:else if d.es_central && d.sucursal_id !== sucActivaId}
+															<span class="muted">—</span>
 														{:else}
 															<button class="btn-mini" onclick={() => setPrincipal(d.id)}>Establecer</button>
 														{/if}
@@ -2135,6 +2172,9 @@
 				<div class="form-group"><label for="md-nombre">Nombre *</label><input id="md-nombre" type="text" class="form-input" placeholder="Ej: Depósito Norte" bind:value={depForm.nombre} /></div>
 				<div class="form-group"><label for="md-desc">Descripción</label><input id="md-desc" type="text" class="form-input" bind:value={depForm.descripcion} /></div>
 				<div class="form-group form-check"><label><input type="checkbox" bind:checked={depForm.activo} /> Activo</label></div>
+				{#if modoMulti}
+					<div class="form-group form-check"><label><input type="checkbox" bind:checked={depForm.es_central} /> Depósito central (lo usan todas las sucursales)</label></div>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn-sec" onclick={() => (modalDeposito = false)}>Cancelar</button>
@@ -2703,6 +2743,11 @@
 		color: var(--neo-text-3);
 		display: block;
 		margin-bottom: 4px;
+	}
+	.suc-ayuda {
+		font-size: 12px;
+		opacity: 0.75;
+		margin: 6px 0 0;
 	}
 	.suc-pc-fija {
 		display: flex;

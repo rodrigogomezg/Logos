@@ -12,7 +12,7 @@
 		type Sesion,
 		type Sucursal
 	} from '$lib/session';
-	import { tieneMultiSucursal, setSucursalActiva, setCajaOperativa, cajaOperativaId, pcLibre } from '$lib/operativa';
+	import { tieneMultiSucursal, setSucursalActiva, setCajaOperativa, cajaOperativaId, pcLibre, sucursalActivaId } from '$lib/operativa';
 	import { tourDisponible, startTour, dismissTour } from '$lib/tour';
 	import Toast from '$lib/Toast.svelte';
 	import ConfirmModal from '$lib/ConfirmModal.svelte';
@@ -129,6 +129,12 @@
 			const cfg = await apiJson<{ razon_social?: string; auto_logout_inactividad?: boolean | number }>('/configuracion');
 			if (cfg.razon_social) {
 				razonSocial = cfg.razon_social;
+				// Multisucursal: el título muestra también la sucursal activa (D5).
+				const s = leerSesion();
+				if (s?.multisucursal) {
+					const suc = s.sucursales?.find((x) => x.id === (sucursalActivaId() ?? s.sucursal_id));
+					if (suc) razonSocial = `${cfg.razon_social} · ${suc.nombre}`;
+				}
 				document.title = document.title.replace(/^Logos/, razonSocial);
 			}
 			if (cfg.auto_logout_inactividad !== undefined) autoLogoutHabilitado = !!cfg.auto_logout_inactividad;

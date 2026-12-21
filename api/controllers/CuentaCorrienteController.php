@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Numerador.php';
 
 class CuentaCorrienteController {
 
@@ -707,6 +708,7 @@ class CuentaCorrienteController {
                 $caja_id, $usuario_id, Sucursal::deCaja($caja_id),
             ]);
             $venta_id = (int)$db->lastInsertId();
+            Numerador::asignar($db, 'ventas', $venta_id);
 
             $db->prepare("
                 INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario)

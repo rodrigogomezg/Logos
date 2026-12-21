@@ -165,6 +165,58 @@ class Sucursal {
     }
 
     /**
+     * Datos del emisor para un comprobante de esa sucursal: la configuración
+     * de la empresa con los datos propios de la sucursal encima, campo por
+     * campo (decisión D3: lo que la sucursal deja vacío sale de la empresa,
+     * así el encabezado nunca queda vacío).
+     *
+     * Razón social, CUIT y condición de IVA son siempre los de la empresa
+     * (D2: mismo CUIT). El logo también es único (D4).
+     *
+     * punto_venta: el de la empresa, salvo que la sucursal tenga punto de
+     * venta propio (pv_propio = 1). Si es propio y está vacío queda en 0 y
+     * 'punto_venta_falta' en true: esa sucursal sola no puede facturar (F8).
+     *
+     * Modo multisucursal APAGADO → devuelve $config sin tocar nada: los
+     * comprobantes de una instalación simple salen idénticos a antes, aunque
+     * la sucursal 1 tenga datos cargados por un wizard viejo.
+     */
+    public static function datosEmisor(array $config, ?int $sucursalId): array {
+        $config['punto_venta_falta'] = false;
+        if (!$sucursalId || !self::modoMulti()) return $config;
+
+        try {
+            $stmt = DB::get()->prepare("
+                SELECT nombre_fantasia, domicilio, telefono, email, iibb, website, punto_venta, pv_propio
+                FROM sucursales WHERE id = ?
+            ");
+            $stmt->execute([$sucursalId]);
+            $s = $stmt->fetch();
+        } catch (\Throwable $e) {
+            // Migración 86 sin aplicar: comprobante con los datos de la empresa.
+            error_log('Sucursal::datosEmisor: ' . $e->getMessage());
+            return $config;
+        }
+        if (!$s) return $config;
+
+        foreach (['nombre_fantasia', 'domicilio', 'telefono', 'iibb', 'website'] as $campo) {
+            $v = trim((string)($s[$campo] ?? ''));
+            if ($v !== '') $config[$campo] = $v;
+        }
+        // configuracion no tiene email propio: el de la sucursal si existe.
+        $email = trim((string)($s['email'] ?? ''));
+        if ($email !== '') $config['email'] = $email;
+
+        if ((int)$s['pv_propio'] === 1) {
+            $pv = (int)($s['punto_venta'] ?? 0);
+            $config['punto_venta']       = $pv;
+            $config['punto_venta_falta'] = $pv < 1;
+        }
+        $config['sucursal_id'] = $sucursalId;
+        return $config;
+    }
+
+    /**
      * Fragmento SQL para limitar un listado a las sucursales visibles.
      * Modo multisucursal apagado → '' (sin filtro). El alcance fino por rol
      * (admin de sucursal, exclusividad de operaciones) llega en la Fase 4;

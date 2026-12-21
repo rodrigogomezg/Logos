@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Configuracion.php';
 require_once __DIR__ . '/../helpers/MercadoPago.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Numerador.php';
 
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
@@ -30,7 +31,7 @@ class MercadoPagoController {
 
         $db   = DB::get();
         $stmt = $db->prepare("
-            SELECT v.id, LPAD(v.id,8,'0') AS numero, v.total, v.tipo_comprobante,
+            SELECT v.id, " . Numerador::sql('v') . " AS numero, v.total, v.tipo_comprobante,
                    c.nombre AS cliente_nombre
             FROM ventas v
             LEFT JOIN clientes c ON c.id = v.cliente_id
