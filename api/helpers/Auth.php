@@ -24,6 +24,9 @@ class Auth {
     private static ?array $usuario = null;
     private static bool $cargado = false;
     private static ?bool $modoInstalacion = null;
+    /** Accesos por sucursal del usuario actual (ver accesos()). */
+    private static ?array $accesos = null;
+    private static bool $accesosCargados = false;
 
     /**
      * Identifica al usuario por el token de sesión (header X-Auth-Token).
@@ -75,15 +78,128 @@ class Auth {
         ];
     }
 
+    // ── Multisucursal (Fase 4) ──────────────────────────────────────────
+    //
+    // Tres niveles (decisión M1/M4/M6, docs/plan-multisucursal.md):
+    //   superadmin        → usuarios.rol = 'admin' (los admins de siempre).
+    //   admin de sucursal → fila en usuario_sucursales con rol 'admin'.
+    //   usuario           → fila en usuario_sucursales con rol 'user'.
+    // Rol y permisos se evalúan contra la sucursal ACTIVA de la sesión.
+    //
+    // Con el modo multisucursal APAGADO nada de esto se consulta: esAdmin(),
+    // puede() y sucursalPermitida() se comportan exactamente como antes
+    // (usuarios.rol / usuarios.permisos / usuarios.sucursal_ids).
+
+    private static function modoMulti(): bool {
+        require_once __DIR__ . '/Sucursal.php';
+        return Sucursal::modoMulti();
+    }
+
+    /**
+     * Filas de usuario_sucursales del usuario actual:
+     *   [sucursal_id => ['rol' => 'admin'|'user', 'permisos' => [...]]]
+     * [] = la tabla existe pero el usuario no tiene ninguna sucursal: con el
+     *      modo encendido eso es SIN ACCESO (la migración 95 y
+     *      UsuariosController mantienen una fila por sucursal permitida).
+     * null = la tabla todavía no existe (migración 95 sin correr): se evalúa
+     *      como antes de la Fase 4 (usuarios.permisos / sucursal_ids).
+     */
+    public static function accesos(): ?array {
+        if (self::$accesosCargados) return self::$accesos;
+        self::$accesosCargados = true;
+        $u = self::usuarioActual();
+        if ($u === null) return self::$accesos = null;
+        return self::$accesos = self::accesosDe((int)$u['id']);
+    }
+
+    /** Igual que accesos(), para cualquier usuario (lo usa Usuarios). */
+    public static function accesosDe(int $usuarioId): ?array {
+        try {
+            $stmt = DB::get()->prepare("SELECT sucursal_id, rol, permisos FROM usuario_sucursales WHERE usuario_id = ?");
+            $stmt->execute([$usuarioId]);
+            $filas = $stmt->fetchAll();
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $out = [];
+        foreach ($filas as $f) {
+            $out[(int)$f['sucursal_id']] = [
+                'rol'      => $f['rol'] === 'admin' ? 'admin' : 'user',
+                'permisos' => json_decode((string)($f['permisos'] ?? ''), true) ?: [],
+            ];
+        }
+        return $out;
+    }
+
+    /** Superadmin: toda la empresa. Es el 'admin' de siempre (o modo instalación). */
+    public static function esSuperadmin(): bool {
+        $u = self::usuarioActual();
+        if ($u !== null && $u['rol'] === 'admin') return true;
+        return self::modoInstalacion();
+    }
+
+    /** ¿El usuario actual administra esta sucursal? (superadmin: todas). */
+    public static function esAdminDe(int $sucursalId): bool {
+        if (self::esSuperadmin()) return true;
+        if (!self::modoMulti()) return false;
+        $a = self::accesos();
+        return $a !== null && isset($a[$sucursalId]) && $a[$sucursalId]['rol'] === 'admin';
+    }
+
+    public static function requireAdminDe(int $sucursalId): void {
+        if (!self::esAdminDe($sucursalId)) {
+            json(403, ['error' => 'Esta acción requiere ser administrador de esa sucursal']);
+        }
+    }
+
+    public static function requireSuperadmin(): void {
+        if (!self::esSuperadmin()) {
+            json(403, ['error' => 'Esta acción solo la puede hacer el administrador general de la empresa']);
+        }
+    }
+
+    /**
+     * Rol y permisos efectivos en una sucursal (para el login y el cambio de
+     * sucursal del frontend). 'rol' = 'admin' significa "admin acá"
+     * (superadmin o admin de esa sucursal).
+     */
+    public static function efectivoEn(int $sucursalId): array {
+        $u = self::usuarioActual();
+        if ($u === null) return ['rol' => 'user', 'permisos' => [], 'superadmin' => false];
+        if ($u['rol'] === 'admin') return ['rol' => 'admin', 'permisos' => null, 'superadmin' => true];
+        if (self::modoMulti()) {
+            $a = self::accesos();
+            if ($a !== null) {
+                $f = $a[$sucursalId] ?? null;
+                if ($f === null) return ['rol' => 'user', 'permisos' => [], 'superadmin' => false];
+                return [
+                    'rol'        => $f['rol'],
+                    'permisos'   => $f['rol'] === 'admin' ? null : $f['permisos'],
+                    'superadmin' => false,
+                ];
+            }
+        }
+        return ['rol' => 'user', 'permisos' => $u['permisos'], 'superadmin' => false];
+    }
+
     /**
      * ¿El usuario actual tiene este permiso granular?
      * Admin (o modo instalación) → siempre sí. Los permisos se leen de la
      * base en cada request, así un cambio aplica al instante sin re-login.
+     * Multisucursal: se usan los permisos de la sucursal activa.
      */
     public static function puede(string $permiso): bool {
         if (self::esAdmin()) return true;
         $u = self::usuarioActual();
-        return $u !== null && !empty($u['permisos'][$permiso]);
+        if ($u === null) return false;
+        if (self::modoMulti()) {
+            $a = self::accesos();
+            if ($a !== null) {
+                $f = $a[Sucursal::activa()] ?? null;
+                return $f !== null && !empty($f['permisos'][$permiso]);
+            }
+        }
+        return !empty($u['permisos'][$permiso]);
     }
 
     public static function requirePermiso(string $permiso): void {
@@ -115,10 +231,17 @@ class Auth {
         }
     }
 
+    /**
+     * ¿Es administrador acá? Superadmin siempre. Con el modo multisucursal
+     * encendido, también el admin de la sucursal ACTIVA — las acciones que
+     * tocan un recurso de otra sucursal tienen que validar además
+     * esAdminDe(sucursal del recurso), y las de toda la empresa usar
+     * requireSuperadmin().
+     */
     public static function esAdmin(): bool {
-        $u = self::usuarioActual();
-        if ($u !== null && $u['rol'] === 'admin') return true;
-        return self::modoInstalacion();
+        if (self::esSuperadmin()) return true;
+        if (!self::modoMulti() || self::usuarioActual() === null) return false;
+        return self::esAdminDe(Sucursal::activa());
     }
 
     public static function requireAdmin(): void {
@@ -136,14 +259,36 @@ class Auth {
 
     /**
      * ¿El usuario actual tiene acceso a esta sucursal?
-     * Admin → siempre sí. User con sucursal_ids=null → sí (todas).
-     * User con sucursal_ids=[X,Y] → solo esas.
+     * Admin (superadmin) → siempre sí.
+     * Multisucursal con filas en usuario_sucursales → solo esas.
+     * Si no (modo apagado o usuario sin filas): sucursal_ids=null → todas;
+     * sucursal_ids=[X,Y] → solo esas (comportamiento de siempre).
      */
     public static function sucursalPermitida(int $sucursal_id): bool {
         $u = self::usuarioActual();
         if ($u === null) return false;
         if ($u['rol'] === 'admin') return true;
+        if (self::modoMulti()) {
+            $a = self::accesos();
+            if ($a !== null) return isset($a[$sucursal_id]);
+        }
         $ids = $u['sucursal_ids'] ?? null;
         return $ids === null || in_array($sucursal_id, (array)$ids, true);
+    }
+
+    /**
+     * Ids de sucursal permitidos para el usuario actual. null = todas.
+     * (Misma regla que sucursalPermitida().)
+     */
+    public static function sucursalesPermitidas(): ?array {
+        $u = self::usuarioActual();
+        if ($u === null || $u['rol'] === 'admin') return null;
+        if (self::modoMulti()) {
+            $a = self::accesos();
+            if ($a !== null) return array_map('intval', array_keys($a));
+        }
+        $ids = $u['sucursal_ids'] ?? null;
+        if (!is_array($ids)) return null;
+        return array_map('intval', $ids);
     }
 }

@@ -35,15 +35,32 @@ class Sucursal {
         }
     }
 
-    /** Sucursal de una caja. Sin caja (o caja inexistente) → sucursal activa. */
+    /**
+     * Sucursal de una caja. Sin caja (o caja inexistente) → sucursal activa.
+     *
+     * Multisucursal: si hay un usuario logueado sin acceso a la sucursal de
+     * esa caja, corta con 403 — la sucursal de una operación sale de su caja,
+     * así que sin este chequeo alguien de la sucursal A podría registrar
+     * operaciones en la B eligiendo una caja de la B.
+     */
     public static function deCaja(?int $cajaId): int {
         if ($cajaId) {
             $stmt = DB::get()->prepare("SELECT sucursal_id FROM cajas WHERE id = ?");
             $stmt->execute([$cajaId]);
             $v = $stmt->fetchColumn();
-            if ($v !== false && $v !== null) return (int)$v;
+            if ($v !== false && $v !== null) {
+                self::requireAcceso((int)$v, 'No tenés acceso a la sucursal de esa caja');
+                return (int)$v;
+            }
         }
         return self::activa();
+    }
+
+    /** 403 si (modo multi + usuario logueado) no tiene acceso a la sucursal. */
+    private static function requireAcceso(int $sucursalId, string $msg): void {
+        if (!self::modoMulti()) return;
+        if (Auth::usuarioActual() === null || Auth::modoInstalacion()) return;
+        if (!Auth::sucursalPermitida($sucursalId)) json(403, ['error' => $msg]);
     }
 
     /** Sucursal de un turno de caja (vía su caja). */
@@ -54,7 +71,10 @@ class Sucursal {
             ");
             $stmt->execute([$turnoId]);
             $v = $stmt->fetchColumn();
-            if ($v !== false && $v !== null) return (int)$v;
+            if ($v !== false && $v !== null) {
+                self::requireAcceso((int)$v, 'No tenés acceso a la sucursal de ese turno');
+                return (int)$v;
+            }
         }
         return self::activa();
     }
@@ -101,8 +121,9 @@ class Sucursal {
         }
 
         try {
-            $ids = $u['rol'] === 'admin' ? null : ($u['sucursal_ids'] ?? null);
-            if (is_array($ids) && count($ids) > 0) {
+            $ids = Auth::sucursalesPermitidas();
+            if (is_array($ids) && count($ids) === 0) return self::$activa = 1;
+            if (is_array($ids)) {
                 $ph   = implode(',', array_fill(0, count($ids), '?'));
                 $stmt = DB::get()->prepare("SELECT id FROM sucursales WHERE activo = 1 AND id IN ($ph) ORDER BY id LIMIT 1");
                 $stmt->execute(array_map('intval', $ids));
@@ -216,21 +237,62 @@ class Sucursal {
         return $config;
     }
 
+    private static ?bool $exclusivas = null;
+
+    /** configuracion.operaciones_exclusivas (migración 96). Sin la columna: 1. */
+    public static function operacionesExclusivas(): bool {
+        if (self::$exclusivas !== null) return self::$exclusivas;
+        try {
+            $v = DB::get()->query("SELECT operaciones_exclusivas FROM configuracion WHERE id = 1")->fetchColumn();
+            return self::$exclusivas = ($v === false || $v === null || (int)$v === 1);
+        } catch (\Throwable $e) {
+            return self::$exclusivas = true;
+        }
+    }
+
     /**
-     * Fragmento SQL para limitar un listado a las sucursales visibles.
-     * Modo multisucursal apagado → '' (sin filtro). El alcance fino por rol
-     * (admin de sucursal, exclusividad de operaciones) llega en la Fase 4;
-     * por ahora: admin ve todo, usuario con sucursal_ids ve solo esas.
+     * Alcance de las OPERACIONES (ventas, presupuestos, notas de envío,
+     * compras, gastos) para el usuario actual — decisión J:
+     *   null = ve todas las sucursales;
+     *   int  = solo esa sucursal (la activa).
+     * Modo apagado, superadmin o "la empresa como un todo" → null.
+     * "Cada sucursal con exclusividad" → solo la sucursal activa.
+     */
+    public static function alcanceOperaciones(): ?int {
+        if (!self::modoMulti()) return null;
+        $u = Auth::usuarioActual();
+        if ($u === null || Auth::esSuperadmin()) return null;
+        if (!self::operacionesExclusivas()) return null;
+        return self::activa();
+    }
+
+    /**
+     * Fragmento SQL para limitar un listado de operaciones a lo visible.
+     * '' = sin filtro (modo apagado, superadmin o empresa como un todo).
      *
-     * Uso: $where[] = ...; if ($f = Sucursal::filtroSql('v.sucursal_id', $params)) $where[] = $f;
+     * Uso: if ($f = Sucursal::filtroSql('v.sucursal_id', $params)) $where[] = $f;
      */
     public static function filtroSql(string $columna, array &$params): string {
-        if (!self::modoMulti()) return '';
-        $u = Auth::usuarioActual();
-        if ($u === null || $u['rol'] === 'admin') return '';
-        $ids = $u['sucursal_ids'] ?? null;
-        if (!is_array($ids) || count($ids) === 0) return '';
-        foreach ($ids as $i) $params[] = (int)$i;
-        return $columna . ' IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+        $alc = self::alcanceOperaciones();
+        if ($alc === null) return '';
+        $params[] = $alc;
+        return $columna . ' = ?';
+    }
+
+    /**
+     * Corta con 404 si la operación de esa tabla no es visible para el
+     * usuario (exclusividad). Fila inexistente: no hace nada (el controller
+     * da su propio 404). Tablas permitidas: ventas, compras, gastos.
+     */
+    public static function requireVisible(string $tabla, int $id): void {
+        if (self::alcanceOperaciones() === null) return;
+        if (!in_array($tabla, ['ventas', 'compras', 'gastos'], true)) return;
+        $stmt = DB::get()->prepare("SELECT sucursal_id FROM $tabla WHERE id = ?");
+        $stmt->execute([$id]);
+        $v = $stmt->fetchColumn();
+        if ($v === false) return;
+        if ((int)$v !== self::alcanceOperaciones()) {
+            json(404, ['error' => 'No encontrado en esta sucursal']);
+        }
     }
 }

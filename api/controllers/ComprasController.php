@@ -45,6 +45,7 @@ class ComprasController {
         if ($numero_comprobante) { $where[] = 'c.numero_comprobante = ?';  $params[] = $numero_comprobante; }
         if ($tipo_comprobante)   { $where[] = 'c.tipo_comprobante = ?';    $params[] = $tipo_comprobante;   }
         if ($sucursal_filter)    { $where[] = 'c.sucursal_id = ?';         $params[] = $sucursal_filter;    }
+        if ($f = Sucursal::filtroSql('c.sucursal_id', $params)) $where[] = $f;
 
         $params[] = $limit;
         $params[] = $offset;

@@ -38,6 +38,7 @@ $metodo  = $_SERVER['REQUEST_METHOD'];
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/helpers/Auth.php';
+require_once __DIR__ . '/helpers/Sucursal.php';
 require_once __DIR__ . '/helpers/Seguridad.php';
 Seguridad::agregarHeadersSeguridad();
 
@@ -130,7 +131,8 @@ try {
         'clientes' => (function () use ($metodo, $id, $accion) {
             require_once __DIR__ . '/controllers/ClientesController.php';
             $ctrl = new ClientesController();
-            if ($metodo === 'DELETE') Auth::requireAdmin();
+            // Clientes son globales (toda la empresa): borrar es de superadmin.
+            if ($metodo === 'DELETE') Auth::requireSuperadmin();
             if ($metodo === 'POST' && $accion === 'importar') Auth::requirePermiso('importar');
             match (true) {
                 $metodo === 'GET'  && $id !== null                      => $ctrl->get($id),
@@ -148,7 +150,8 @@ try {
         'proveedores' => (function () use ($metodo, $id, $accion) {
             require_once __DIR__ . '/controllers/ProveedoresController.php';
             $ctrl = new ProveedoresController();
-            if ($metodo === 'DELETE') Auth::requireAdmin();
+            // Proveedores son globales: borrar es de superadmin.
+            if ($metodo === 'DELETE') Auth::requireSuperadmin();
             if ($metodo === 'POST' && $accion === 'importar') Auth::requirePermiso('importar');
             match (true) {
                 $metodo === 'GET'  && $id !== null                      => $ctrl->get($id),
@@ -179,8 +182,9 @@ try {
         })(),
 
         'reglas-precio' => (function () use ($metodo, $id) {
+            // Precios globales (decisión H2): solo superadmin.
             if ($metodo === 'POST' || $metodo === 'PUT' || $metodo === 'DELETE') {
-                Auth::requireAdmin();
+                Auth::requireSuperadmin();
             }
             require_once __DIR__ . '/controllers/ReglasPrecioController.php';
             $ctrl = new ReglasPrecioController();
@@ -201,6 +205,9 @@ try {
             if ($metodo === 'GET' && $accion === 'dashboard') {
                 Auth::requirePermiso('reportes');
             }
+            // Exclusividad entre sucursales (Fase 4): una venta de otra
+            // sucursal no existe para quien no la puede ver.
+            if ($id !== null) Sucursal::requireVisible('ventas', $id);
             match (true) {
                 $metodo === 'GET'    && $id !== null && $subAccion === 'comprobante'   => $ctrl->comprobante($id),
                 $metodo === 'POST'   && $id !== null && $subAccion === 'imprimir'     => $ctrl->imprimir($id),
@@ -244,6 +251,7 @@ try {
             Auth::requirePermiso('compras');
             require_once __DIR__ . '/controllers/ComprasController.php';
             $ctrl = new ComprasController();
+            if ($id !== null) Sucursal::requireVisible('compras', $id);
             match (true) {
                 $metodo === 'GET'  && $id !== null            => $ctrl->get($id),
                 $metodo === 'GET'                              => $ctrl->listar(),
@@ -297,6 +305,14 @@ try {
         'notas-envio' => (function () use ($metodo, $id, $subAccion) {
             require_once __DIR__ . '/controllers/NotasEnvioController.php';
             $ctrl = new NotasEnvioController();
+            // La nota de envío pertenece a su venta: misma visibilidad.
+            if ($id !== null) {
+                $nv = DB::get()->prepare("SELECT venta_id FROM notas_envio WHERE id = ?");
+                $nv->execute([$id]);
+                $vid = $nv->fetchColumn();
+                if ($vid !== false) Sucursal::requireVisible('ventas', (int)$vid);
+            }
+            if (isset($_GET['venta_id']) && is_numeric($_GET['venta_id'])) Sucursal::requireVisible('ventas', (int)$_GET['venta_id']);
             match (true) {
                 $metodo === 'GET'  && $id !== null && $subAccion === 'pdf' => $ctrl->pdf($id),
                 $metodo === 'GET'  && isset($_GET['venta_id'])             => $ctrl->listarPorVenta((int)$_GET['venta_id']),
@@ -324,8 +340,10 @@ try {
         'configuracion' => (function () use ($metodo, $accion) {
             require_once __DIR__ . '/controllers/ConfiguracionController.php';
             $ctrl = new ConfiguracionController();
+            // Configuración de la EMPRESA: superadmin. (Los datos propios de
+            // cada sucursal se editan por /sucursales, con su admin.)
             if ($metodo === 'PUT' || ($metodo === 'POST' && $accion !== null)) {
-                Auth::requireAdmin();
+                Auth::requireSuperadmin();
             }
             match (true) {
                 $metodo === 'GET'  && $accion === 'impresoras'      => $ctrl->listarImpresoras(),
@@ -517,6 +535,7 @@ try {
         'gastos' => (function () use ($metodo, $id, $accion, $subAccion) {
             require_once __DIR__ . '/controllers/GastosController.php';
             $ctrl = new GastosController();
+            if ($id !== null) Sucursal::requireVisible('gastos', $id);
             match (true) {
                 // /gastos/categorias/{id}: {id} es numérico pero no es el segundo
                 // segmento ($accion = 'categorias'), así que llega en $subAccion

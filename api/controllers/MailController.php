@@ -15,6 +15,8 @@ class MailController {
         $ocultarDescuentos = !empty($body['ocultar_descuentos']);
 
         if (!$ventaId) json(400, ['error' => 'venta_id requerido']);
+        require_once __DIR__ . '/../helpers/Sucursal.php';
+        Sucursal::requireVisible('ventas', $ventaId);
         if (!$para || !filter_var($para, FILTER_VALIDATE_EMAIL)) {
             json(400, ['error' => 'Dirección de email inválida']);
         }

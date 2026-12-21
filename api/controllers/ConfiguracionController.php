@@ -8,7 +8,7 @@ class ConfiguracionController {
 
     public function get(): void {
         $config = $this->sanitizar(Configuracion::get());
-        if (!Auth::esAdmin()) {
+        if (!Auth::esSuperadmin()) {
             unset($config['carpeta_backups'], $config['carpeta_backups_secundaria'], $config['carpeta_comprobantes']);
         }
         json(200, $config);
@@ -144,6 +144,17 @@ class ConfiguracionController {
             $claveHash,         // UPDATE COALESCE clave_autorizacion_hash
             $colorTema,         // UPDATE COALESCE color_tema
         ]);
+
+        // Multisucursal (Fase 4): alcance de las operaciones entre sucursales.
+        // Solo si viene en el body: un guardado que no lo manda no lo toca.
+        if (array_key_exists('operaciones_exclusivas', $body)) {
+            try {
+                DB::get()->prepare("UPDATE configuracion SET operaciones_exclusivas = ? WHERE id = 1")
+                   ->execute([$body['operaciones_exclusivas'] ? 1 : 0]);
+            } catch (\Throwable $e) {
+                error_log('operaciones_exclusivas sin migración 96: ' . $e->getMessage());
+            }
+        }
 
         Configuracion::invalidar();
         json(200, $this->sanitizar(Configuracion::get()));

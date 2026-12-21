@@ -46,12 +46,18 @@ class SucursalesController {
                 $r['ventas_sin_stock'] = $v === null ? null : (bool)$v;
             }
             unset($r);
+            // Admin de sucursal / usuario: solo las sucursales a las que tiene
+            // acceso. "Todas las sucursales" es del superadmin (M5).
+            $perm = Auth::sucursalesPermitidas();
+            if ($perm !== null) {
+                $rows = array_values(array_filter($rows, fn($r) => in_array($r['id'], $perm, true)));
+            }
         }
         json(200, $rows);
     }
 
     public function crear(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         // Agregar una sucursal implica el modo multisucursal, y ese modo lo
         // habilita solo soporte / el Hub (decisión 15/12/2026): cada sucursal
         // nueva tiene un cargo extra y se da de alta primero en el Hub.
@@ -108,7 +114,8 @@ class SucursalesController {
     }
 
     public function actualizar(int $id): void {
-        Auth::requireAdmin();
+        // Admin de esa sucursal (superadmin: cualquiera).
+        Auth::requireAdminDe($id);
         $body = json_decode(file_get_contents('php://input'), true) ?? [];
 
         $db   = DB::get();
@@ -139,6 +146,11 @@ class SucursalesController {
             $params[] = $body['pv_propio'] ? 1 : 0;
         }
         if (array_key_exists('activo', $body)) {
+            // Activar/desactivar una sucursal es de la empresa (y del Hub). Los
+            // formularios mandan "activo" siempre: solo un CAMBIO lo exige.
+            $act = $db->prepare("SELECT activo FROM sucursales WHERE id = ?");
+            $act->execute([$id]);
+            if ((bool)$act->fetchColumn() !== (bool)$body['activo']) Auth::requireSuperadmin();
             // Siempre tiene que quedar al menos una sucursal activa operando.
             if (!$body['activo']) {
                 $otras = $db->prepare("SELECT COUNT(*) FROM sucursales WHERE activo = 1 AND id <> ?");
@@ -171,7 +183,7 @@ class SucursalesController {
     }
 
     public function eliminar(int $id): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         $db    = DB::get();
         $check = $db->prepare("SELECT id FROM sucursales WHERE id = ?");
         $check->execute([$id]);
@@ -294,6 +306,9 @@ class SucursalesController {
         $nombre      = trim($body['nombre'] ?? '');
 
         if (!$sucursal_id) json(400, ['error' => 'sucursal_id requerido']);
+        Auth::requireAdminDe($sucursal_id);
+        // El depósito central es de toda la empresa.
+        if (!empty($body['es_central'])) Auth::requireSuperadmin();
         if ($nombre === '') json(400, ['error' => 'nombre es requerido']);
 
         $db   = DB::get();
@@ -325,6 +340,15 @@ class SucursalesController {
         $stmt->execute([$id]);
         $dep = $stmt->fetch();
         if (!$dep) json(404, ['error' => 'Depósito no encontrado']);
+        Auth::requireAdminDe((int)$dep['sucursal_id']);
+        // El central (o volverlo central) es de toda la empresa.
+        if (Sucursal::modoMulti() && self::tieneColumnaCentral($db)) {
+            $c = $db->prepare("SELECT es_central FROM depositos WHERE id = ?");
+            $c->execute([$id]);
+            $esCentral = (int)$c->fetchColumn() === 1;
+            $cambia    = array_key_exists('es_central', $body) && (bool)$body['es_central'] !== $esCentral;
+            if ($esCentral || $cambia) Auth::requireSuperadmin();
+        }
 
         // Establecer como principal: desactivar el anterior de esta sucursal primero
         if (!empty($body['es_principal'])) {

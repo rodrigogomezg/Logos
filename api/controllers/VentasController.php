@@ -686,6 +686,7 @@ class VentasController {
         $sucursal_filter  = isset($_GET['sucursal_id'])  && is_numeric($_GET['sucursal_id'])  ? (int)$_GET['sucursal_id']  : null;
         $vendedor_filter  = isset($_GET['vendedor_id'])  && is_numeric($_GET['vendedor_id'])  ? (int)$_GET['vendedor_id']  : null;
         if ($sucursal_filter)  { $where[] = 'v.sucursal_id = ?';         $params[] = $sucursal_filter;  }
+        if ($f = Sucursal::filtroSql('v.sucursal_id', $params)) $where[] = $f;
         if ($vendedor_filter)  { $where[] = 'v.vendedor_id = ?';         $params[] = $vendedor_filter;  }
         if ($monto_min !== null){ $where[] = 'v.total >= ?';             $params[] = $monto_min;        }
         if ($monto_max !== null){ $where[] = 'v.total <= ?';             $params[] = $monto_max;        }
@@ -1912,6 +1913,7 @@ class VentasController {
         $where  = ["v.estado = 'completado'", "v.fecha >= ?", "v.fecha <= ?"];
         $params = [$fecha_desde . ' 00:00:00', $fecha_hasta . ' 23:59:59'];
         if ($caja_id) { $where[] = 'v.caja_id = ?'; $params[] = $caja_id; }
+        if ($f = Sucursal::filtroSql('v.sucursal_id', $params)) $where[] = $f;
         $whereStr = implode(' AND ', $where);
 
         // Sin el permiso 'costos' el dashboard no expone costo/ganancia/margen:

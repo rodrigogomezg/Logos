@@ -12,6 +12,8 @@ export interface Sucursal {
 	// false = sucursal desactivada: se puede consultar, no operar.
 	// Ausente en sesiones guardadas antes de la Fase 1 multisucursal.
 	activo?: boolean;
+	// Multisucursal (Fase 4): rol del usuario en esa sucursal (lo manda el login).
+	rol?: 'admin' | 'user';
 }
 
 export interface Sesion {
@@ -28,6 +30,10 @@ export interface Sesion {
 	// Modo multisucursal encendido (configuracion.multisucursal). Ausente o
 	// false = instalación de una sola sucursal: la UI se comporta como siempre.
 	multisucursal?: boolean;
+	// Multisucursal (Fase 4): administrador general de la empresa. En ese
+	// modo 'rol'/'permisos' son los EFECTIVOS en la sucursal activa
+	// ('admin' = superadmin o admin de esa sucursal).
+	superadmin?: boolean;
 }
 
 import { leerJSON, guardarJSON } from './storage';
@@ -55,12 +61,22 @@ export function guardarSesion(s: Sesion): void {
 export function actualizarSucursalesSesion(sucursales: Sucursal[]): void {
 	const s = leerSesion();
 	if (!s) return;
-	s.sucursales = sucursales;
+	// El rol por sucursal solo lo manda el login: se conserva al refrescar.
+	const rolPrevio = new Map((s.sucursales ?? []).map((x) => [x.id, x.rol]));
+	s.sucursales = sucursales.map((x) => (x.rol || !rolPrevio.get(x.id) ? x : { ...x, rol: rolPrevio.get(x.id) }));
 	if (!sucursales.find((x) => x.id === s.sucursal_id)) {
 		s.sucursal_id = sucursales[0]?.id ?? s.sucursal_id;
 	}
 	guardarSesion(s);
 	window.dispatchEvent(new CustomEvent('logos:sesion-actualizada'));
+}
+
+// Superadmin: con el modo apagado, cualquier admin (no hay otro nivel).
+export function esSuperadmin(): boolean {
+	const s = leerSesion();
+	if (!s) return false;
+	if (!s.multisucursal) return s.rol === 'admin';
+	return !!s.superadmin;
 }
 
 export function limpiarSesion(): void {

@@ -2,7 +2,7 @@
 // tieneMultiSucursal de pos/auth.js. Mismo contrato sessionStorage (por
 // pestaña, no por localStorage) para que conviva sin fricción con páginas
 // legacy todavía no migradas que leen/escriben las mismas claves.
-import { leerSesion, puede, type Sesion } from './session';
+import { leerSesion, guardarSesion, puede, type Sesion } from './session';
 import { apiUrl } from './api';
 
 const CLAVE_CAJA_OV = 'logos_caja_override';
@@ -54,19 +54,89 @@ export function setSucursalActiva(sucursalId: number): void {
 	window.dispatchEvent(new CustomEvent('sucursal-changed', { detail: { sucursal_id: sucursalId } }));
 }
 
-export async function fijarSucursalEnServidor(sucursalId: number, token?: string): Promise<boolean> {
+// Rol y permisos efectivos en una sucursal (multisucursal, Fase 4).
+export type EfectivoSucursal = {
+	rol: 'admin' | 'user';
+	permisos: Record<string, boolean> | null;
+	superadmin: boolean;
+};
+
+/**
+ * Fija la sucursal activa de la sesión en el servidor. Devuelve el rol y los
+ * permisos efectivos ahí (modo multi), true si el servidor no los manda
+ * (modo apagado) o null si falló.
+ */
+export async function fijarSucursalEnServidor(sucursalId: number, token?: string): Promise<EfectivoSucursal | true | null> {
 	const t = token ?? leerSesion()?.token;
-	if (!t) return false;
+	if (!t) return null;
 	try {
 		const res = await fetch(apiUrl('/usuarios/sesion-sucursal'), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'X-Auth-Token': t },
 			body: JSON.stringify({ sucursal_id: sucursalId })
 		});
-		return res.ok;
+		if (!res.ok) return null;
+		const d = await res.json();
+		if (d && (d.rol === 'admin' || d.rol === 'user')) {
+			return { rol: d.rol, permisos: d.permisos ?? null, superadmin: !!d.superadmin };
+		}
+		return true;
 	} catch {
-		return false;
+		return null;
 	}
+}
+
+/**
+ * Cambio de sucursal desde el nav (Fase 4, decisión L4): el que llama ya
+ * pidió confirmación. Fija la sucursal en el servidor, actualiza rol y
+ * permisos de la sesión, libera las reservas del carrito en curso y pasa a
+ * una caja de la sucursal nueva. Después el que llama recarga el POS, lo
+ * que descarta la venta en curso. false = el servidor no lo permitió.
+ */
+export async function cambiarSucursal(sucursalId: number): Promise<boolean> {
+	const s = leerSesion();
+	if (!s) return false;
+	const ef = await fijarSucursalEnServidor(sucursalId);
+	if (ef === null) return false;
+
+	// Reservas de stock del carrito actual: el carrito se descarta.
+	const carrito = sessionStorage.getItem('logos_carrito_id');
+	if (carrito) {
+		try {
+			await fetch(apiUrl(`/reservas/${encodeURIComponent(carrito)}`), { method: 'DELETE', headers: { 'X-Auth-Token': s.token } });
+		} catch {
+			/* vencen solas */
+		}
+		sessionStorage.removeItem('logos_carrito_id');
+	}
+
+	// Caja de la sucursal nueva: la primera de venta a la que tenga acceso.
+	try {
+		const r = await fetch(apiUrl('/cajas'), { headers: { 'X-Auth-Token': s.token } });
+		if (r.ok) {
+			const cajas: { id: number; nombre: string; tipo: string; activo: boolean; sucursal_id: number | null }[] = await r.json();
+			const deSuc = cajas.filter((c) => c.activo && (c.sucursal_id ?? 1) === sucursalId);
+			const caja = deSuc.find((c) => c.tipo === 'venta') ?? deSuc[0];
+			if (caja) {
+				s.caja_id = caja.id;
+				s.caja_nombre = caja.nombre;
+			}
+		}
+	} catch {
+		/* se queda con la caja actual; el servidor valida igual */
+	}
+
+	if (ef !== true) {
+		s.rol = ef.rol;
+		s.permisos = ef.permisos ?? {};
+		s.superadmin = ef.superadmin;
+	}
+	s.sucursal_id = sucursalId;
+	s.deposito_id = s.sucursales?.find((x) => x.id === sucursalId)?.deposito_principal_id ?? s.deposito_id;
+	guardarSesion(s);
+	sessionStorage.removeItem(CLAVE_CAJA_OV);
+	sessionStorage.setItem(CLAVE_SUCURSAL_OV, String(sucursalId));
+	return true;
 }
 
 // ── PC fija a una sucursal ──────────────────────────────────────────────

@@ -30,6 +30,14 @@ class CajasController {
             }
         }
         unset($c);
+        // Multisucursal: solo las cajas de las sucursales a las que el usuario
+        // tiene acceso (el superadmin ve todas).
+        if ($multi) {
+            $perm = Auth::sucursalesPermitidas();
+            if ($perm !== null) {
+                $items = array_values(array_filter($items, fn($c) => in_array((int)($c['sucursal_id'] ?? 1), $perm, true)));
+            }
+        }
         json(200, $items);
     }
 
@@ -56,6 +64,8 @@ class CajasController {
             }
             $sucursal_id = $pedida;
         }
+        // Multisucursal: solo el admin de esa sucursal (o el superadmin).
+        if (!Auth::modoInstalacion()) Auth::requireAdminDe($sucursal_id);
         Sucursal::requireOperativa($sucursal_id);
 
         $orden = (int)$db->query("SELECT COALESCE(MAX(orden), 0) + 1 FROM cajas")->fetchColumn();
@@ -81,6 +91,7 @@ class CajasController {
         $check = $db->prepare("SELECT id FROM cajas WHERE id = ?");
         $check->execute([$id]);
         if (!$check->fetch()) json(404, ['error' => 'Caja no encontrada']);
+        Auth::requireAdminDe(Sucursal::deCaja($id));
 
         $db->prepare("UPDATE cajas SET nombre = ?, tipo = COALESCE(?, tipo), activo = COALESCE(?, activo) WHERE id = ?")
            ->execute([$nombre, $tipo, $activo, $id]);
@@ -108,6 +119,7 @@ class CajasController {
         $check = $db->prepare("SELECT id FROM cajas WHERE id = ?");
         $check->execute([$id]);
         if (!$check->fetch()) json(404, ['error' => 'Caja no encontrada']);
+        Auth::requireAdminDe(Sucursal::deCaja($id));
 
         // Una caja con historial no se elimina: se desactiva, para que los
         // turnos y ventas viejos no queden apuntando a la nada.

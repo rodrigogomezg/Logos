@@ -16,6 +16,13 @@ class LogAccionesController {
         if (!empty($_GET['usuario_id'])) { $donde[] = 'usuario_id = ?';         $params[] = (int)$_GET['usuario_id']; }
         if (!empty($_GET['equipo']))     { $donde[] = 'device_name LIKE ?';     $params[] = '%' . $_GET['equipo'] . '%'; }
 
+        // Multisucursal: el admin de sucursal ve solo la bitácora de su
+        // sucursal (la activa); el superadmin ve toda la empresa (N1).
+        require_once __DIR__ . '/../helpers/Sucursal.php';
+        if (Sucursal::modoMulti() && !Auth::esSuperadmin()) {
+            $donde[] = 'sucursal_id = ?'; $params[] = Sucursal::activa();
+        }
+
         $where  = $donde ? 'WHERE ' . implode(' AND ', $donde) : '';
         $limit  = min((int)($_GET['limit'] ?? 200), 1000);
         $params[] = $limit;

@@ -4,7 +4,7 @@
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
 	import { esRolServidor } from '$lib/instalacion';
-	import { actualizarSucursalesSesion } from '$lib/session';
+	import { actualizarSucursalesSesion, esSuperadmin, leerSesion } from '$lib/session';
 	import { pcLibre, sucursalDePc, fijarSucursalPc } from '$lib/operativa';
 
 	type Vista = 'negocio' | 'contables' | 'avanzado';
@@ -12,7 +12,19 @@
 	type Caja = { id: number; nombre: string; tipo: 'venta' | 'compra'; activo: boolean | number; sucursal_id?: number | null; deposito_id?: number | null };
 	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean; ventas_sin_stock?: boolean | null };
 	type Deposito = { id: number; nombre: string; descripcion: string | null; es_principal: boolean | number; es_central?: boolean; sucursal_id?: number; activo: boolean | number };
-	type Usuario = { id: number; nombre: string; rol: 'admin' | 'user'; activo: boolean | number; sucursal_ids: number[] | null; permisos: Record<string, boolean> | null };
+	type Acceso = { sucursal_id: number; rol: 'admin' | 'user'; permisos: Record<string, boolean> | null };
+	type Usuario = {
+		id: number;
+		nombre: string;
+		rol: 'admin' | 'user';
+		activo: boolean | number;
+		sucursal_ids: number[] | null;
+		permisos: Record<string, boolean> | null;
+		// Modo multisucursal (Fase 4)
+		superadmin?: boolean;
+		accesos?: Acceso[];
+		editable_global?: boolean;
+	};
 	type PosnetTerminal = { nombre: string };
 	type BackupOpt = { nombre: string; origen: string; modificado: string; tamano: number };
 
@@ -45,6 +57,10 @@
 	let cfgBackupAutoCierre = $state(false);
 	let cfgVentasSinStock = $state(false);
 	let cfgAutoLogoutInactividad = $state(true);
+	// Multisucursal: cada sucursal con exclusividad sobre sus operaciones (1)
+	// o la empresa como un todo (0). Solo lo ve y lo guarda el superadmin.
+	let cfgOpExclusivas = $state(true);
+	const superadmin = esSuperadmin();
 	let cfgClaveAutorizacion = $state('');
 	let cfgClaveConfigurada = $state(false);
 	let cfgWaPhoneId = $state('');
@@ -79,6 +95,7 @@
 		cfgBackupAutoCierre = !!d.backup_auto_cierre;
 		cfgVentasSinStock = !!d.ventas_sin_stock;
 		cfgAutoLogoutInactividad = d.auto_logout_inactividad === undefined ? true : !!d.auto_logout_inactividad;
+		cfgOpExclusivas = d.operaciones_exclusivas === undefined || d.operaciones_exclusivas === null ? true : !!Number(d.operaciones_exclusivas);
 		cfgClaveAutorizacion = '';
 		cfgClaveConfigurada = !!d.clave_autorizacion_configurada;
 		posnetTerminales = Array.isArray(d.posnet_terminales) ? d.posnet_terminales : [];
@@ -130,6 +147,7 @@
 			backup_auto_cierre: cfgBackupAutoCierre ? 1 : 0,
 			ventas_sin_stock: cfgVentasSinStock ? 1 : 0,
 			auto_logout_inactividad: cfgAutoLogoutInactividad ? 1 : 0,
+			...(Number(cfg.multisucursal) === 1 ? { operaciones_exclusivas: cfgOpExclusivas ? 1 : 0 } : {}),
 			clave_autorizacion: cfgClaveAutorizacion,
 			wa_phone_id: cfgWaPhoneId.trim(),
 			wa_template_name: cfgWaTemplateName.trim()
@@ -716,6 +734,126 @@
 		};
 	});
 
+	// ── Usuarios en modo multisucursal (Fase 4) ──────────────────
+	// Rol y permisos POR sucursal. El superadmin ve y asigna todas; el admin
+	// de sucursal solo las que administra (el servidor valida igual).
+	function perfilDePermisos(p: Record<string, boolean> | null): 'vendedor' | 'encargado' | 'custom' {
+		const claves = PERMISOS_DEF.map((d) => d[0]);
+		const coincide = (tpl: Record<string, boolean>) => claves.every((k) => !!tpl[k] === !!(p || {})[k]);
+		if (coincide(PERM_TPL.vendedor)) return 'vendedor';
+		if (coincide(PERM_TPL.encargado)) return 'encargado';
+		return 'custom';
+	}
+	const ETIQ_PERFIL: Record<string, string> = { admin: 'Admin de sucursal', vendedor: 'Vendedor', encargado: 'Encargado', custom: 'Personalizado' };
+	function resumenAccesos(u: Usuario): string {
+		if (u.superadmin) return 'Toda la empresa';
+		const acc = u.accesos ?? [];
+		if (!acc.length) return 'Sin sucursal';
+		return acc
+			.map((a) => {
+				const nom = sucursales.find((s) => s.id === a.sucursal_id)?.nombre ?? '#' + a.sucursal_id;
+				return nom + ': ' + (a.rol === 'admin' ? 'Admin' : ETIQ_PERFIL[perfilDePermisos(a.permisos)]);
+			})
+			.join(' · ');
+	}
+
+	let usuarioNuevoSucursal = $state('');
+	let usuarioNuevoPerfil = $state<'vendedor' | 'encargado' | 'admin_suc' | 'superadmin'>('vendedor');
+	async function agregarUsuarioMulti() {
+		const nombre = usuarioNuevoNombre.trim();
+		const pin = usuarioNuevoPin.trim();
+		if (!nombre) return toast_('Ingresá un nombre', 'err');
+		if (!/^\d{4,6}$/.test(pin)) return toast_('El PIN debe ser numérico de 4 a 6 dígitos', 'err');
+		let body: Record<string, unknown>;
+		if (usuarioNuevoPerfil === 'superadmin') {
+			body = { nombre, pin, superadmin: true };
+		} else {
+			const sid = Number(usuarioNuevoSucursal || sucursalesAdministrables[0]?.id);
+			if (!sid) return toast_('Elegí la sucursal del usuario', 'err');
+			const esAdm = usuarioNuevoPerfil === 'admin_suc';
+			body = { nombre, pin, accesos: [{ sucursal_id: sid, rol: esAdm ? 'admin' : 'user', permisos: esAdm ? null : PERM_TPL[usuarioNuevoPerfil] || {} }] };
+		}
+		const res = await api('/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		const data = await res.json();
+		if (!res.ok) return toast_(data.error || 'Error al crear el usuario', 'err');
+		usuarioNuevoNombre = '';
+		usuarioNuevoPin = '';
+		toast_('Usuario creado', 'ok');
+		cargarUsuarios();
+	}
+	async function guardarUsuarioMulti(u: Usuario) {
+		if (!u.editable_global) return toast_('Este usuario también trabaja en otras sucursales: sus datos los cambia el administrador general', 'err');
+		const nombre = u.nombre.trim();
+		const pin = (usuarioPins[u.id] || '').trim();
+		if (!nombre) return toast_('El nombre es requerido', 'err');
+		if (pin && !/^\d{4,6}$/.test(pin)) return toast_('El PIN debe ser numérico de 4 a 6 dígitos', 'err');
+		const body: Record<string, unknown> = { nombre, activo: !!u.activo };
+		if (pin) body.pin = pin;
+		const res = await api(`/usuarios/${u.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		const data = await res.json();
+		if (!res.ok) return toast_(data.error || 'Error al guardar el usuario', 'err');
+		usuarioPins[u.id] = '';
+		toast_('Usuario guardado', 'ok');
+		cargarUsuarios();
+	}
+
+	// Modal de accesos por sucursal
+	type FilaAcceso = { on: boolean; perfil: 'admin' | 'vendedor' | 'encargado' | 'custom'; permisos: Record<string, boolean> };
+	let modalAccesos = $state(false);
+	let accUsuario = $state<Usuario | null>(null);
+	let accSuper = $state(false);
+	let accFilas = $state<Record<number, FilaAcceso>>({});
+	let accExpandida = $state<number | null>(null);
+	let accGuardando = $state(false);
+	function abrirAccesos(u: Usuario) {
+		accUsuario = u;
+		accSuper = !!u.superadmin;
+		const filas: Record<number, FilaAcceso> = {};
+		for (const s of sucursalesAdministrables) {
+			const a = (u.accesos ?? []).find((x) => x.sucursal_id === s.id);
+			filas[s.id] = a
+				? { on: true, perfil: a.rol === 'admin' ? 'admin' : perfilDePermisos(a.permisos), permisos: { ...(a.permisos || {}) } }
+				: { on: false, perfil: 'vendedor', permisos: {} };
+		}
+		accFilas = filas;
+		accExpandida = null;
+		modalAccesos = true;
+	}
+	function cambiarPerfilAcceso(sid: number, perfil: FilaAcceso['perfil']) {
+		const f = accFilas[sid];
+		f.perfil = perfil;
+		if (perfil === 'vendedor' || perfil === 'encargado') {
+			const nuevo: Record<string, boolean> = {};
+			for (const [k] of PERMISOS_DEF) nuevo[k] = !!PERM_TPL[perfil][k];
+			f.permisos = nuevo;
+		}
+		if (perfil === 'custom') accExpandida = sid;
+	}
+	async function guardarAccesos() {
+		if (!accUsuario) return;
+		let body: Record<string, unknown>;
+		if (superadmin && accSuper) {
+			body = { superadmin: true };
+		} else {
+			const accesos = Object.entries(accFilas)
+				.filter(([, f]) => f.on)
+				.map(([sid, f]) => ({ sucursal_id: Number(sid), rol: f.perfil === 'admin' ? 'admin' : 'user', permisos: f.perfil === 'admin' ? null : f.permisos }));
+			if (superadmin && !accesos.length) return toast_('Asigná al menos una sucursal (o marcalo como administrador general)', 'err');
+			body = { accesos, ...(superadmin && accUsuario.superadmin ? { superadmin: false } : {}) };
+		}
+		accGuardando = true;
+		try {
+			const res = await api(`/usuarios/${accUsuario.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+			const data = await res.json();
+			if (!res.ok) return toast_(data.error || 'Error al guardar los accesos', 'err');
+			toast_('Accesos guardados. Se aplican al instante.', 'ok');
+			modalAccesos = false;
+			cargarUsuarios();
+		} finally {
+			accGuardando = false;
+		}
+	}
+
 	// ── Modal de permisos granulares ─────────────────────────────
 	let modalPermisos = $state(false);
 	let permUsuario = $state<Usuario | null>(null);
@@ -760,6 +898,11 @@
 		toast_('Esta PC quedó configurada. Se aplica en el próximo inicio de sesión.', 'ok');
 	}
 	let sucursales = $state<Sucursal[]>([]);
+	const sucursalesAdministrables = $derived(
+		superadmin
+			? sucursales
+			: sucursales.filter((s) => (leerSesion()?.sucursales ?? []).some((x) => x.id === s.id && x.rol === 'admin'))
+	);
 	let sucActivaId = $state<number | null>(null);
 	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', iibb: '', website: '', punto_venta: '', pv_propio: false, ventas_sin_stock: '' as '' | '1' | '0', activo: true });
 	let depositos = $state<Deposito[]>([]);
@@ -1337,8 +1480,10 @@
 
 <div class="tab-bar">
 	<button class="tab-btn" class:activo={vistaActual === 'negocio'} onclick={() => setVista('negocio')}>Datos del negocio</button>
-	<button class="tab-btn" class:activo={vistaActual === 'contables'} onclick={() => setVista('contables')}>Datos contables</button>
-	<button class="tab-btn" class:activo={vistaActual === 'avanzado'} onclick={() => setVista('avanzado')}>Configuración avanzada</button>
+	{#if !modoMulti || superadmin}
+		<button class="tab-btn" class:activo={vistaActual === 'contables'} onclick={() => setVista('contables')}>Datos contables</button>
+		<button class="tab-btn" class:activo={vistaActual === 'avanzado'} onclick={() => setVista('avanzado')}>Configuración avanzada</button>
+	{/if}
 </div>
 
 <div class="contenido">
@@ -1349,6 +1494,57 @@
 					<div class="card">
 						<div class="card-titulo">Usuarios</div>
 						<div class="card-body">
+							{#if modoMulti}
+							<div class="form-hint" style="margin-bottom:14px">
+								El <b>administrador general</b> ve y administra toda la empresa. Cada usuario tiene un rol <b>por sucursal</b>: "Admin de sucursal" administra todo lo de esa sucursal (incluidos sus usuarios) y no ve las otras; "Vendedor" y "Encargado" son plantillas de permisos ajustables con <b>Accesos</b>.
+							</div>
+							<div class="table-wrap">
+								<table class="cajas">
+									<thead>
+										<tr><th>Nombre</th><th>Sucursales y rol</th><th style="width:140px">Nuevo PIN</th><th style="width:70px">Activo</th><th style="width:190px"></th></tr>
+									</thead>
+									<tbody>
+										{#if !usuarios.length}
+											<tr><td colspan="5" style="color:var(--gris3)">Sin usuarios todavía.</td></tr>
+										{:else}
+											{#each usuarios as u (u.id)}
+												<tr>
+													<td><input type="text" class="form-input" bind:value={u.nombre} disabled={!u.editable_global} /></td>
+													<td>
+														{#if u.superadmin}<span class="badge ok">Administrador general</span>{:else}<span style="font-size:12px">{resumenAccesos(u)}</span>{/if}
+													</td>
+													<td><input type="text" class="form-input" placeholder="(sin cambios)" inputmode="numeric" disabled={!u.editable_global} value={usuarioPins[u.id] || ''} oninput={(e) => (usuarioPins[u.id] = (e.target as HTMLInputElement).value)} /></td>
+													<td><label class="check-label"><input type="checkbox" checked={!!u.activo} disabled={!u.editable_global} onchange={(e) => (u.activo = (e.target as HTMLInputElement).checked)} /></label></td>
+													<td class="btn-cell">
+														<button class="btn-mini" onclick={() => abrirAccesos(u)}>Accesos</button>
+														{#if u.editable_global}
+															<button class="btn-mini" onclick={() => guardarUsuarioMulti(u)}>Guardar</button>
+															<button class="btn-mini danger" onclick={() => borrarUsuario(u.id)}>Borrar</button>
+														{/if}
+													</td>
+												</tr>
+											{/each}
+										{/if}
+									</tbody>
+								</table>
+							</div>
+							<div class="fila-nueva">
+								<input type="text" class="form-input" placeholder="Nombre" bind:value={usuarioNuevoNombre} />
+								<select class="form-select" style="flex:0 0 170px" bind:value={usuarioNuevoPerfil} aria-label="Rol del usuario nuevo">
+									<option value="vendedor">Vendedor</option>
+									<option value="encargado">Encargado</option>
+									<option value="admin_suc">Admin de sucursal</option>
+									{#if superadmin}<option value="superadmin">Administrador general</option>{/if}
+								</select>
+								{#if usuarioNuevoPerfil !== 'superadmin'}
+									<select class="form-select" style="flex:0 0 160px" value={usuarioNuevoSucursal || String(sucursalesAdministrables[0]?.id ?? '')} onchange={(e) => (usuarioNuevoSucursal = (e.target as HTMLSelectElement).value)} aria-label="Sucursal del usuario nuevo">
+										{#each sucursalesAdministrables as s (s.id)}<option value={String(s.id)}>{s.nombre}</option>{/each}
+									</select>
+								{/if}
+								<input type="text" class="form-input" placeholder="PIN (4-6 dígitos)" style="flex:0 0 140px" inputmode="numeric" bind:value={usuarioNuevoPin} />
+								<button class="btn btn-sec" onclick={agregarUsuarioMulti}>Agregar usuario</button>
+							</div>
+							{:else}
 							<div class="form-hint" style="margin-bottom:14px">
 								"Admin" tiene acceso total y entra directo a la caja de tipo Compra. "Vendedor" y "Encargado" son plantillas de permisos sobre el rol User: el usuario nace con esos accesos y podés afinarlos cuando quieras con el botón <b>Permisos</b>.
 							</div>
@@ -1402,6 +1598,7 @@
 								<input type="text" class="form-input" placeholder="PIN (4-6 dígitos)" style="flex:0 0 160px" inputmode="numeric" bind:value={usuarioNuevoPin} />
 								<button class="btn btn-sec" onclick={agregarUsuario}>Agregar usuario</button>
 							</div>
+							{/if}
 						</div>
 					</div>
 
@@ -1417,7 +1614,7 @@
 								{/if}
 								<!-- Agregar sucursales requiere el modo multisucursal, que habilita soporte. -->
 								{#if modoMulti}
-									<button class="suc-tab-add" title="Agregar sucursal" onclick={() => seleccionarSucursal(null)}>+</button>
+									{#if superadmin}<button class="suc-tab-add" title="Agregar sucursal" onclick={() => seleccionarSucursal(null)}>+</button>{/if}
 								{/if}
 							</div>
 						</div>
@@ -1569,6 +1766,7 @@
 						</div>
 					</div>
 
+					{#if !modoMulti || superadmin}
 					<div class="card">
 						<div class="card-titulo">Logo</div>
 						<div class="card-body">
@@ -1588,6 +1786,7 @@
 							</div>
 						</div>
 					</div>
+					{/if}
 				</div>
 			</div>
 		{:else if vistaActual === 'contables'}
@@ -1748,6 +1947,16 @@
 								Permitir ventas sin stock suficiente (el stock puede quedar negativo)
 							</label>
 							<div class="form-hint" style="margin-top:8px">Si está activo, el POS permite confirmar una venta aunque el producto no tenga stock disponible. El stock resultante quedará en negativo.</div>
+							{#if modoMulti}
+								<div class="form-group" style="margin-top:16px">
+									<label class="form-label" for="cfg-op-excl">Operaciones entre sucursales</label>
+									<select id="cfg-op-excl" class="form-input" style="max-width:420px" value={cfgOpExclusivas ? '1' : '0'} onchange={(e) => { cfgOpExclusivas = (e.target as HTMLSelectElement).value === '1'; marcarCambio(); }}>
+										<option value="1">Cada sucursal con exclusividad sobre sus operaciones</option>
+										<option value="0">La empresa como un todo</option>
+									</select>
+									<div class="form-hint" style="margin-top:6px">Aplica a ventas, presupuestos, notas de envío, compras y gastos. Con exclusividad, cada usuario ve y opera solo lo de la sucursal en la que está trabajando (el administrador general ve todo). El estado de cuenta de un cliente muestra siempre todas las sucursales.</div>
+								</div>
+							{/if}
 						</div>
 					</div>
 					<div class="card">
@@ -2183,6 +2392,71 @@
 			<div class="perm-foot">
 				<button class="btn btn-sec" onclick={cerrarPermisos}>Cancelar</button>
 				<button class="btn btn-ok" onclick={guardarPermisos}>Guardar permisos</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if modalAccesos && accUsuario}
+	<div class="modal-overlay abierto" role="presentation" onclick={(e) => e.target === e.currentTarget && (modalAccesos = false)}>
+		<div class="modal" role="dialog" aria-modal="true" style="width:640px;max-width:96vw">
+			<div class="modal-header"><h3>Accesos — {accUsuario.nombre}</h3><button class="modal-close" onclick={() => (modalAccesos = false)}>✕</button></div>
+			<div class="modal-body">
+				{#if superadmin}
+					<label class="checkbox-item" style="font-size:13px;gap:10px;cursor:pointer;margin-bottom:12px">
+						<input type="checkbox" bind:checked={accSuper} />
+						Administrador general (ve y administra toda la empresa)
+					</label>
+				{/if}
+				{#if !accSuper}
+					<table class="cajas">
+						<thead><tr><th style="width:40px"></th><th>Sucursal</th><th style="width:190px">Rol</th><th style="width:90px"></th></tr></thead>
+						<tbody>
+							{#each sucursalesAdministrables as s (s.id)}
+								{@const f = accFilas[s.id]}
+								{#if f}
+									<tr>
+										<td><input type="checkbox" bind:checked={f.on} aria-label={'Acceso a ' + s.nombre} /></td>
+										<td>{s.nombre}</td>
+										<td>
+											<select class="form-select" disabled={!f.on} value={f.perfil} onchange={(e) => cambiarPerfilAcceso(s.id, (e.target as HTMLSelectElement).value as FilaAcceso['perfil'])} aria-label={'Rol en ' + s.nombre}>
+												<option value="vendedor">Vendedor</option>
+												<option value="encargado">Encargado</option>
+												<option value="custom">Personalizado</option>
+												<option value="admin">Admin de sucursal</option>
+											</select>
+										</td>
+										<td>
+											{#if f.on && f.perfil !== 'admin'}
+												<button class="btn-mini" onclick={() => (accExpandida = accExpandida === s.id ? null : s.id)}>Permisos</button>
+											{/if}
+										</td>
+									</tr>
+									{#if accExpandida === s.id && f.on && f.perfil !== 'admin'}
+										<tr>
+											<td></td>
+											<td colspan="3">
+												{#each PERMISOS_DEF as [k, lbl, desc] (k)}
+													<label class="checkbox-item" style="font-size:12px;gap:8px;cursor:pointer" title={desc}>
+														<input type="checkbox" checked={!!f.permisos[k]} onchange={(e) => { f.permisos[k] = (e.target as HTMLInputElement).checked; f.perfil = perfilDePermisos(f.permisos) === 'custom' ? 'custom' : perfilDePermisos(f.permisos); }} />
+														{lbl}
+													</label>
+												{/each}
+											</td>
+										</tr>
+									{/if}
+								{/if}
+							{/each}
+						</tbody>
+					</table>
+					{#if !superadmin}
+						<div class="form-hint" style="margin-top:8px">Solo ves las sucursales que administrás. Los accesos de este usuario a otras sucursales no se tocan.</div>
+					{/if}
+				{/if}
+			</div>
+			<div class="modal-footer">
+				<button class="btn btn-sec" onclick={() => (modalAccesos = false)}>Cancelar</button>
+				<button class="btn btn-primary" disabled={accGuardando} onclick={guardarAccesos}>{accGuardando ? 'Guardando…' : 'Guardar accesos'}</button>
 			</div>
 		</div>
 	</div>

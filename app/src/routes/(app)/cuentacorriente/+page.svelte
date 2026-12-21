@@ -49,6 +49,8 @@
 		asignaciones?: Asignacion[];
 		pago_datos?: Record<string, string | null> | null;
 		comprobante?: string | null;
+		// Solo en modo multisucursal: sucursal donde se registró el movimiento.
+		sucursal_nombre?: string | null;
 	};
 
 	type AgingFila = {
@@ -1408,6 +1410,7 @@
 										{f.concepto}
 									{/if}
 									{#if f.obsLine}<div class="concepto-obs">{f.obsLine}</div>{/if}
+									{#if f.mov.sucursal_nombre}<div class="concepto-obs">Sucursal: {f.mov.sucursal_nombre}</div>{/if}
 								</td>
 								<td class="col-debito">{f.mov.tipo === 'cargo' ? fmt(f.mov.monto) : ''}</td>
 								<td class="col-asig">{f.mov.tipo === 'cargo' && f.asignado > 0.001 ? fmt(f.asignado) : ''}</td>

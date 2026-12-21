@@ -60,7 +60,7 @@ class BackupController {
      * fácil confundirlo con un backup total y romper la base al restaurar.
      */
     public function listar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         echo json_encode(
             self::listarArchivos('*.sql', fn(string $nombre) => strpos($nombre, '_liviano_') === false),
             JSON_UNESCAPED_UNICODE
@@ -73,7 +73,7 @@ class BackupController {
      * picker de "Restaurar backup liviano" en Configuración.
      */
     public function livianoListar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         echo json_encode(
             self::listarArchivos('*_liviano_*.sql', fn(string $nombre) => true),
             JSON_UNESCAPED_UNICODE
@@ -118,7 +118,7 @@ class BackupController {
      * se aborta sin tocar nada (mismo criterio que resetFabrica()).
      */
     public function restaurar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         set_time_limit(0); // un dump grande puede tardar varios minutos en importar
 
         $confirmacion = trim($_POST['confirmacion'] ?? '');
@@ -187,7 +187,7 @@ class BackupController {
      * backup de seguridad previo ni frase de confirmación.
      */
     public function livianoGenerar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
 
         $config  = Configuracion::get();
         $carpeta = trim((string)($config['carpeta_backups'] ?? '')) ?: Configuracion::carpetaBackupsPorDefecto();
@@ -219,7 +219,7 @@ class BackupController {
      * con las tablas tocadas.
      */
     public function livianoRestaurar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         set_time_limit(0);
 
         $confirmacion = trim($_POST['confirmacion'] ?? '');
@@ -284,7 +284,7 @@ class BackupController {
      * mostrar un preview sin tener que importar nada primero). Solo admin.
      */
     public function completoGenerar(): void {
-        Auth::requireAdmin();
+        Auth::requireSuperadmin();
         set_time_limit(0);
 
         if (!class_exists('ZipArchive')) {

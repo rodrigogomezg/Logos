@@ -421,7 +421,8 @@ class CajaTurnosController {
     }
 
     public function eliminar(int $id): void {
-        Auth::requireAdmin();
+        // Admin de la sucursal del turno (superadmin: cualquiera).
+        Auth::requireAdminDe(Sucursal::deTurno($id));
 
         $stmt = DB::get()->prepare("SELECT id, estado FROM caja_turnos WHERE id = ?");
         $stmt->execute([$id]);

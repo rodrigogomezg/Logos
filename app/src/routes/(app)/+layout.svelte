@@ -12,7 +12,8 @@
 		type Sesion,
 		type Sucursal
 	} from '$lib/session';
-	import { tieneMultiSucursal, setSucursalActiva, setCajaOperativa, cajaOperativaId, pcLibre, sucursalActivaId } from '$lib/operativa';
+	import { tieneMultiSucursal, cambiarSucursal, setCajaOperativa, cajaOperativaId, pcLibre, sucursalActivaId } from '$lib/operativa';
+	import { confirmar } from '$lib/confirm';
 	import { tourDisponible, startTour, dismissTour } from '$lib/tour';
 	import Toast from '$lib/Toast.svelte';
 	import ConfirmModal from '$lib/ConfirmModal.svelte';
@@ -276,10 +277,28 @@
 		}
 	}
 
-	function onCambioSucursal(e: Event) {
-		const id = Number((e.target as HTMLSelectElement).value);
-		sucursalSeleccionada = id;
-		setSucursalActiva(id);
+	// Cambio de sucursal (Fase 4, decisión L4): pide confirmación y cierra la
+	// venta en curso — se recarga el POS con rol, permisos y caja de la
+	// sucursal nueva. Si se cancela, el selector vuelve a la actual.
+	async function onCambioSucursal(e: Event) {
+		const sel = e.target as HTMLSelectElement;
+		const id = Number(sel.value);
+		const actual = sucursalSeleccionada;
+		const nombre = sucursales.find((s) => s.id === id)?.nombre ?? 'la otra sucursal';
+		const ok = await confirmar(`Vas a pasar a trabajar en ${nombre}. Si hay una venta en curso se descarta.`, {
+			titulo: 'Cambiar de sucursal',
+			confirmLabel: 'Cambiar'
+		});
+		if (!ok) {
+			sel.value = String(actual);
+			return;
+		}
+		if (!(await cambiarSucursal(id))) {
+			sel.value = String(actual);
+			toast_('No tenés acceso a esa sucursal', 'err');
+			return;
+		}
+		window.location.href = '/';
 	}
 
 	function onCambioCaja(e: Event) {

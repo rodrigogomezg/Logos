@@ -53,6 +53,7 @@ class GastosController {
         if (isset($_GET['sucursal_id']) && is_numeric($_GET['sucursal_id'])) {
             $where[] = 'g.sucursal_id = ?'; $params[] = (int)$_GET['sucursal_id'];
         }
+        if ($f = Sucursal::filtroSql('g.sucursal_id', $params)) $where[] = $f;
         $q = trim((string)($_GET['q'] ?? ''));
         if ($q !== '') {
             $like = '%' . $q . '%';

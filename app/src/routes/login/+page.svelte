@@ -223,6 +223,7 @@
 	}
 
 	async function iniciarSesion(usuario: Usuario, caja: Caja) {
+		let efectivo: { rol: 'admin' | 'user'; permisos: Record<string, boolean> | null; superadmin: boolean } | null = null;
 		const sucursal =
 			sucursalesData.find((s) => s.id === (caja.sucursal_id || 1)) ?? sucursalesData[0] ?? null;
 		if (multisucursal && sucursal) {
@@ -230,13 +231,16 @@
 			if (pcSinConfigurar()) fijarSucursalPc(sucursal.id);
 			// Sucursal activa de la sesión, del lado del servidor. Si falla
 			// no se bloquea el ingreso: el servidor usa un default válido.
-			await fijarSucursalEnServidor(sucursal.id, tokenSesion!);
+			// Fase 4: devuelve rol y permisos EFECTIVOS en esa sucursal.
+			const ef = await fijarSucursalEnServidor(sucursal.id, tokenSesion!);
+			if (ef && ef !== true) efectivo = ef;
 		}
 		const sesion: Sesion = {
 			usuario_id: usuario.id,
 			nombre: usuario.nombre,
-			rol: usuario.rol,
-			permisos: usuario.permisos || {},
+			rol: efectivo ? efectivo.rol : usuario.rol,
+			permisos: (efectivo ? efectivo.permisos : usuario.permisos) || {},
+			superadmin: efectivo ? efectivo.superadmin : usuario.rol === 'admin',
 			caja_id: caja.id,
 			caja_nombre: caja.nombre,
 			sucursales: sucursalesData,

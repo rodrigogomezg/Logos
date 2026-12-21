@@ -65,14 +65,22 @@ class CuentaCorrienteController {
         // 2. Movimientos en orden cronológico (ASC), join al comprobante para los cargos.
         //    También une notas_envio para mostrar "Envío N°X" en lugar de "Venta N°X"
         //    cuando el cargo proviene de un costo de envío de nota de envío.
+        // Multisucursal (Fase 4): el estado de cuenta muestra SIEMPRE todos los
+        // movimientos, con la sucursal de cada uno. Con el modo apagado la
+        // respuesta queda igual que antes.
+        require_once __DIR__ . '/../helpers/Sucursal.php';
+        $multi   = Sucursal::modoMulti();
+        $sucCol  = $multi ? ', su.nombre AS sucursal_nombre' : '';
+        $sucJoin = $multi ? 'LEFT JOIN sucursales su ON su.id = m.sucursal_id' : '';
         $stmt = $db->prepare("
             SELECT m.id, m.tipo, m.monto, m.fecha, m.referencia_id, m.observaciones,
                    m.medio_pago, m.pago_datos, m.comprobante,
                    c.tipo_comprobante AS ref_tipo,
-                   ne.numero AS ref_ne_numero
+                   ne.numero AS ref_ne_numero $sucCol
             FROM cuenta_corriente_movimientos m
             LEFT JOIN $tablaComp c  ON c.id  = m.referencia_id AND m.tipo = 'cargo'
             LEFT JOIN notas_envio ne ON ne.id = m.referencia_id AND m.tipo = 'cargo'
+            $sucJoin
             WHERE m.entidad_tipo = ? AND m.entidad_id = ?
             ORDER BY m.fecha ASC, m.id ASC
             LIMIT ? OFFSET ?
@@ -372,7 +380,7 @@ class CuentaCorrienteController {
         $db = DB::get();
 
         $stmt = $db->prepare("
-            SELECT id, entidad_tipo, tipo, monto, entidad_id, referencia_id
+            SELECT id, entidad_tipo, tipo, monto, entidad_id, referencia_id, sucursal_id
             FROM cuenta_corriente_movimientos
             WHERE id = ?
         ");
@@ -380,6 +388,8 @@ class CuentaCorrienteController {
         $mov = $stmt->fetch();
 
         if (!$mov) json(404, ['error' => 'Movimiento no encontrado']);
+        // Multisucursal: borrarlo es del admin de la sucursal del movimiento.
+        Auth::requireAdminDe((int)($mov['sucursal_id'] ?? 1));
 
         $tablaComp  = $this->tablaComprobante($mov['entidad_tipo']);
         $tablaEnt   = $this->tablaEntidad($mov['entidad_tipo']);
