@@ -1913,8 +1913,16 @@ class VentasController {
         $where  = ["v.estado = 'completado'", "v.fecha >= ?", "v.fecha <= ?"];
         $params = [$fecha_desde . ' 00:00:00', $fecha_hasta . ' 23:59:59'];
         if ($caja_id) { $where[] = 'v.caja_id = ?'; $params[] = $caja_id; }
+        // Multisucursal (Fase 5): filtro por sucursal. Se suma al alcance de
+        // la Fase 4 (con exclusividad, una sucursal ajena da vacío).
+        $suc_id = Sucursal::modoMulti() && isset($_GET['sucursal_id']) && is_numeric($_GET['sucursal_id']) ? (int)$_GET['sucursal_id'] : null;
+        if ($suc_id) { $where[] = 'v.sucursal_id = ?'; $params[] = $suc_id; }
         if ($f = Sucursal::filtroSql('v.sucursal_id', $params)) $where[] = $f;
         $whereStr = implode(' AND ', $where);
+        // Gastos con el mismo recorte que las ventas: la sucursal pedida o,
+        // con exclusividad, la activa.
+        $gastosSuc = $suc_id ?? Sucursal::alcanceOperaciones();
+        if ($suc_id && ($a = Sucursal::alcanceOperaciones()) !== null && $a !== $suc_id) $gastosSuc = -1;
 
         // Sin el permiso 'costos' el dashboard no expone costo/ganancia/margen:
         // se omiten las queries de costo y los campos correspondientes.
@@ -2018,14 +2026,14 @@ class VentasController {
         // cuentan los gastos que salieron de esa caja (los "de afuera" no se
         // pueden atribuir a una caja).
         if (Gastos::puedeVerNeta()) {
-            $gastosTotal = Gastos::total($fecha_desde, $fecha_hasta, $caja_id);
+            $gastosTotal = Gastos::total($fecha_desde, $fecha_hasta, $caja_id, $gastosSuc);
             $out['gastos_total']         = round($gastosTotal, 2);
             $out['ganancia_neta']        = round($ganancia - $gastosTotal, 2);
             $out['margen_neto_pct']      = $tV > 0 ? round(($ganancia - $gastosTotal) / $tV * 100, 1) : 0;
-            $out['gastos_por_categoria'] = Gastos::porCategoria($fecha_desde, $fecha_hasta, $caja_id);
+            $out['gastos_por_categoria'] = Gastos::porCategoria($fecha_desde, $fecha_hasta, $caja_id, $gastosSuc);
             $out['gastos_por_dia']       = array_map(
                 fn($dia, $total) => ['dia' => $dia, 'total' => round($total, 2)],
-                array_keys($gp = Gastos::porDia($fecha_desde, $fecha_hasta, $caja_id)), array_values($gp)
+                array_keys($gp = Gastos::porDia($fecha_desde, $fecha_hasta, $caja_id, $gastosSuc)), array_values($gp)
             );
         }
 

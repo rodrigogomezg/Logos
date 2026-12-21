@@ -21,7 +21,19 @@
 		multisucursal?: boolean;
 	};
 
-	let paso = $state<'nombre' | 'pin' | 'cambiar-pin' | 'caja' | 'sin-conexion'>('nombre');
+	let paso = $state<'nombre' | 'pin' | 'cambiar-pin' | 'pc-sucursal' | 'caja' | 'sin-conexion'>('nombre');
+	// Multisucursal (Fase 5): primera vez en esta PC, se pregunta en qué
+	// sucursal trabaja (antes quedaba fija, sin preguntar, a la de la primera
+	// caja elegida). Cubre una PC Cliente nueva y una PC recién restaurada.
+	let pcPendiente = $state<LoginData | null>(null);
+	let pcOpciones = $state<{ id: number; nombre: string }[]>([]);
+	let pcPuedeLibre = $state(false);
+	function elegirSucursalPc(id: number | null) {
+		fijarSucursalPc(id);
+		const d = pcPendiente;
+		pcPendiente = null;
+		if (d) continuarLogin(d);
+	}
 	let usuarios = $state<Usuario[]>([]);
 	let nombreInput = $state('');
 	let nombreError = $state('');
@@ -163,6 +175,16 @@
 
 	function continuarLogin(data: LoginData) {
 		multisucursal = !!data.multisucursal;
+		if (multisucursal && pcSinConfigurar()) {
+			const conCajas = (data.sucursales || []).filter((s) => s.activo !== false && data.cajas.some((c) => (c.sucursal_id || 1) === s.id));
+			if (conCajas.length > 1) {
+				pcPendiente = data;
+				pcOpciones = conCajas.map((s) => ({ id: s.id, nombre: s.nombre }));
+				pcPuedeLibre = data.usuario.rol === 'admin';
+				paso = 'pc-sucursal';
+				return;
+			}
+		}
 		// Modo multisucursal + PC fija a una sucursal: solo se ofrecen las
 		// cajas de esa sucursal. Si la PC fija apunta a una sucursal que este
 		// usuario no tiene (o sin cajas), se ofrecen todas para no dejarlo
@@ -340,6 +362,19 @@
 				<button class="login-btn" disabled={cambiandoPin} onclick={confirmarNuevoPin}>
 					{cambiandoPin ? 'Guardando…' : 'Guardar y continuar'}
 				</button>
+			</div>
+		{:else if paso === 'pc-sucursal'}
+			<div class="paso">
+				<div class="titulo">¿En qué sucursal trabaja esta PC?</div>
+				<p class="sin-conexion-text" style="max-width:340px;margin:0 auto 14px">Se pregunta una sola vez. Después se puede cambiar en Configuración → Sucursales ("Esta PC trabaja en").</p>
+				<div class="caja-grid">
+					{#each pcOpciones as s (s.id)}
+						<button class="caja-btn" onclick={() => elegirSucursalPc(s.id)}>{s.nombre}</button>
+					{/each}
+					{#if pcPuedeLibre}
+						<button class="caja-btn" title="La PC no queda fija: se elige la sucursal al entrar" onclick={() => elegirSucursalPc(null)}>Libre</button>
+					{/if}
+				</div>
 			</div>
 		{:else if paso === 'caja'}
 			<div class="paso">

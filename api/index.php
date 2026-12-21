@@ -627,6 +627,7 @@ try {
                 $metodo === 'GET'  && $accion === 'liviano-listar'    => $ctrl->livianoListar(),
                 $metodo === 'POST' && $accion === 'liviano-restaurar' => $ctrl->livianoRestaurar(),
                 $metodo === 'POST' && $accion === 'completo-generar'  => $ctrl->completoGenerar(),
+                $metodo === 'POST' && $accion === 'sucursal-generar'  => $ctrl->sucursalGenerar(),
                 default => json(405, ['error' => 'Método no permitido']),
             };
         })(),

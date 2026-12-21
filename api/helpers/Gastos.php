@@ -22,16 +22,19 @@ require_once __DIR__ . '/../config/db.php';
  */
 final class Gastos {
 
-    private static function filtro(string $desde, string $hasta, ?int $cajaId): array {
+    private static function filtro(string $desde, string $hasta, ?int $cajaId, ?int $sucursalId = null): array {
         $where  = ["g.estado = 'activo'", 'g.fecha BETWEEN ? AND ?'];
         $params = [$desde, $hasta];
         if ($cajaId) { $where[] = 'g.caja_id = ?'; $params[] = $cajaId; }
+        // Multisucursal: gastos de una sucursal (los "de afuera" también
+        // tienen sucursal: la de quien los cargó).
+        if ($sucursalId) { $where[] = 'g.sucursal_id = ?'; $params[] = $sucursalId; }
         return [implode(' AND ', $where), $params];
     }
 
-    public static function total(string $desde, string $hasta, ?int $cajaId = null): float {
+    public static function total(string $desde, string $hasta, ?int $cajaId = null, ?int $sucursalId = null): float {
         try {
-            [$w, $p] = self::filtro($desde, $hasta, $cajaId);
+            [$w, $p] = self::filtro($desde, $hasta, $cajaId, $sucursalId);
             $st = DB::get()->prepare("SELECT COALESCE(SUM(g.monto), 0) FROM gastos g WHERE $w");
             $st->execute($p);
             return (float)$st->fetchColumn();
@@ -42,9 +45,9 @@ final class Gastos {
     }
 
     /** [['categoria' => 'Servicios', 'total' => 1234.5], ...] de mayor a menor. */
-    public static function porCategoria(string $desde, string $hasta, ?int $cajaId = null): array {
+    public static function porCategoria(string $desde, string $hasta, ?int $cajaId = null, ?int $sucursalId = null): array {
         try {
-            [$w, $p] = self::filtro($desde, $hasta, $cajaId);
+            [$w, $p] = self::filtro($desde, $hasta, $cajaId, $sucursalId);
             $st = DB::get()->prepare("
                 SELECT c.nombre AS categoria, SUM(g.monto) AS total
                 FROM gastos g JOIN gasto_categorias c ON c.id = g.categoria_id
@@ -61,9 +64,9 @@ final class Gastos {
     }
 
     /** ['2026-10-21' => 1500.0, ...] — gasto total por día. */
-    public static function porDia(string $desde, string $hasta, ?int $cajaId = null): array {
+    public static function porDia(string $desde, string $hasta, ?int $cajaId = null, ?int $sucursalId = null): array {
         try {
-            [$w, $p] = self::filtro($desde, $hasta, $cajaId);
+            [$w, $p] = self::filtro($desde, $hasta, $cajaId, $sucursalId);
             $st = DB::get()->prepare("SELECT g.fecha AS dia, SUM(g.monto) AS total FROM gastos g WHERE $w GROUP BY g.fecha");
             $st->execute($p);
             return array_map('floatval', array_column($st->fetchAll(), 'total', 'dia'));

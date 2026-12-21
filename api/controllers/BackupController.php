@@ -62,7 +62,7 @@ class BackupController {
     public function listar(): void {
         Auth::requireSuperadmin();
         echo json_encode(
-            self::listarArchivos('*.sql', fn(string $nombre) => strpos($nombre, '_liviano_') === false),
+            self::listarArchivos('*.sql', fn(string $nombre) => strpos($nombre, '_liviano_') === false && strpos($nombre, '_sucursal_') === false),
             JSON_UNESCAPED_UNICODE
         );
     }
@@ -153,6 +153,12 @@ class BackupController {
             $nombreMostrado = $nombre;
         }
 
+        // Un backup POR SUCURSAL es parcial: restaurarlo dejaría la base con
+        // una sola sucursal. Se reconoce por su encabezado (vale para subidos).
+        if (is_file($rutaOrigen) && str_contains((string)file_get_contents($rutaOrigen, false, null, 0, 200), 'backup de la sucursal')) {
+            json(400, ['error' => 'Ese archivo es un backup de una sola sucursal: es solo de consulta y no se puede restaurar.']);
+        }
+
         if (!is_file($rutaOrigen) || filesize($rutaOrigen) === 0) {
             json(400, ['error' => 'El archivo de backup no existe o está vacío']);
         }
@@ -207,6 +213,40 @@ class BackupController {
     }
 
     /**
+     * POST /api/backup/sucursal-generar  {sucursal_id}
+     * Multisucursal (Fase 5, P6): backup de UNA sucursal, solo superadmin y
+     * solo para generar. El completo y el automático no cambian.
+     */
+    public function sucursalGenerar(): void {
+        Auth::requireSuperadmin();
+        require_once __DIR__ . '/../helpers/Sucursal.php';
+        if (!Sucursal::modoMulti()) json(400, ['error' => 'Solo disponible en modo multisucursal']);
+        set_time_limit(0);
+
+        $body = json_decode(file_get_contents('php://input'), true) ?: [];
+        $sid  = isset($body['sucursal_id']) && is_numeric($body['sucursal_id']) ? (int)$body['sucursal_id'] : 0;
+        $st   = DB::get()->prepare('SELECT nombre FROM sucursales WHERE id = ?');
+        $st->execute([$sid]);
+        $nombre = $st->fetchColumn();
+        if ($nombre === false) json(404, ['error' => 'Sucursal no encontrada']);
+
+        $config  = Configuracion::get();
+        $carpeta = trim((string)($config['carpeta_backups'] ?? '')) ?: Configuracion::carpetaBackupsPorDefecto();
+        if (!is_dir($carpeta) && !@mkdir($carpeta, 0777, true)) {
+            json(500, ['error' => 'No se pudo crear la carpeta de backups: ' . $carpeta]);
+        }
+        $slug    = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string)$nombre) ?: 'sucursal')), '-') ?: 'sucursal';
+        $archivo = rtrim($carpeta, '\\/') . '/logos_backup_sucursal_' . $sid . '_' . $slug . '_' . date('Ymd_His') . '.sql';
+        try {
+            Configuracion::dumpSucursal($archivo, $sid);
+            Configuracion::copiaSecundaria($archivo, $config);
+        } catch (\Throwable $e) {
+            json(500, ['error' => $e->getMessage()]);
+        }
+        json(200, ['ok' => true, 'archivo' => $archivo, 'nombre' => basename($archivo)]);
+    }
+
+    /**
      * POST /api/backup/liviano-restaurar
      * Reemplaza SOLO las tablas de BackupTablas::LIVIANO (productos/
      * clientes/proveedores/movimientos) — el resto de la base (usuarios,
@@ -250,6 +290,12 @@ class BackupController {
             }
             $rutaOrigen     = rtrim($carpeta, '\\/') . '/' . $nombre;
             $nombreMostrado = $nombre;
+        }
+
+        // Un backup POR SUCURSAL es parcial: restaurarlo dejaría la base con
+        // una sola sucursal. Se reconoce por su encabezado (vale para subidos).
+        if (is_file($rutaOrigen) && str_contains((string)file_get_contents($rutaOrigen, false, null, 0, 200), 'backup de la sucursal')) {
+            json(400, ['error' => 'Ese archivo es un backup de una sola sucursal: es solo de consulta y no se puede restaurar.']);
         }
 
         if (!is_file($rutaOrigen) || filesize($rutaOrigen) === 0) {

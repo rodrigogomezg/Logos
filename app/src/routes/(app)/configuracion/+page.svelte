@@ -437,6 +437,27 @@
 	}
 
 	let livianoGenerando = $state(false);
+	// Backup de UNA sucursal (multisucursal, Fase 5): solo generar.
+	let backupSucId = $state('');
+	let backupSucGenerando = $state(false);
+	async function backupSucursalGenerar() {
+		const sid = Number(backupSucId || sucursales[0]?.id);
+		if (!sid) return;
+		backupSucGenerando = true;
+		try {
+			const res = await api('/backup/sucursal-generar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sucursal_id: sid }) });
+			const data = await res.json();
+			if (!res.ok) {
+				toast_(data.error || 'Error al generar el backup de la sucursal', 'err');
+				return;
+			}
+			toast_('Backup de la sucursal creado: ' + data.archivo, 'ok');
+		} catch {
+			toast_('Error de conexión', 'err');
+		} finally {
+			backupSucGenerando = false;
+		}
+	}
 	async function livianoGenerar() {
 		livianoGenerando = true;
 		try {
@@ -2083,6 +2104,18 @@
 							<div class="btn-row">
 								<button class="btn btn-sec" disabled={livianoGenerando} onclick={livianoGenerar}>{livianoGenerando ? 'Generando…' : 'Backup liviano'}</button>
 							</div>
+							{#if modoMulti && sucursales.length > 1}
+								<div class="form-group full" style="margin-top:6px">
+									<label class="form-label" for="bk-suc">Backup de una sucursal</label>
+									<div class="form-hint">El catálogo completo (productos, clientes, proveedores) más las operaciones, la cuenta corriente y el stock de una sola sucursal. Es solo de consulta: no se puede restaurar.</div>
+								</div>
+								<div class="btn-row">
+									<select id="bk-suc" class="form-input" style="max-width:220px" value={backupSucId || String(sucursales[0]?.id ?? '')} onchange={(e) => (backupSucId = (e.target as HTMLSelectElement).value)}>
+										{#each sucursales as s (s.id)}<option value={String(s.id)}>{s.nombre}</option>{/each}
+									</select>
+									<button class="btn btn-sec" disabled={backupSucGenerando} onclick={backupSucursalGenerar}>{backupSucGenerando ? 'Generando…' : 'Backup de la sucursal'}</button>
+								</div>
+							{/if}
 							<div class="form-group full" style="margin-top:6px">
 								<label class="form-label">Backup completo</label>
 								<div class="form-hint">Toda la instalación (incluye configuración, usuarios, AFIP, comprobantes adjuntos y logo) en un .zip — para migrar a una PC nueva desde el asistente de instalación.</div>

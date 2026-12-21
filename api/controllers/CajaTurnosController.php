@@ -470,6 +470,14 @@ class CajaTurnosController {
         $params = [];
         if ($caja_id)               { $where[] = 't.caja_id = ?';       $params[] = $caja_id;     }
         if ($sucursal_id)           { $where[] = 'c.sucursal_id = ?';   $params[] = $sucursal_id; }
+        // Multisucursal (Fase 4/5): solo cierres de sucursales con acceso.
+        if (Sucursal::modoMulti()) {
+            if ($caja_id) Sucursal::deCaja($caja_id); // 403 si es ajena
+            $perm = Auth::sucursalesPermitidas();
+            if ($perm !== null) {
+                $where[] = $perm ? 'c.sucursal_id IN (' . implode(',', array_map('intval', $perm)) . ')' : '0';
+            }
+        }
         if (!empty($_GET['desde'])) { $where[] = 't.abierto_en >= ?';   $params[] = $_GET['desde'] . ' 00:00:00'; }
         if (!empty($_GET['hasta'])) { $where[] = 't.abierto_en <= ?';   $params[] = $_GET['hasta'] . ' 23:59:59'; }
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';

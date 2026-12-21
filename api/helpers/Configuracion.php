@@ -248,6 +248,47 @@ class Configuracion {
     }
 
     /**
+     * Backup de UNA sucursal (Fase 5): catálogo global + lo de esa sucursal
+     * (ver BackupTablas::SUCURSAL_*). Una pasada de mysqldump por tabla con
+     * su --where, todas al mismo archivo. --single-transaction +
+     * --skip-lock-tables: los filtros usan subconsultas sobre otras tablas,
+     * que con LOCK TABLES darían "was not locked".
+     */
+    public static function dumpSucursal(string $archivo, int $sucursalId): void {
+        require_once __DIR__ . '/SystemPaths.php';
+        require_once __DIR__ . '/BackupTablas.php';
+
+        $c    = DB::config();
+        $base = escapeshellarg(SystemPaths::findMysqldumpBin())
+              . ' -h' . escapeshellarg($c['host'])
+              . ' -P' . escapeshellarg((string)$c['port'])
+              . ' -u' . escapeshellarg($c['user'])
+              . ($c['pass'] !== '' ? ' -p' . escapeshellarg($c['pass']) : '')
+              . ' --single-transaction --skip-lock-tables --skip-triggers'
+              . ' ' . escapeshellarg($c['dbname']);
+
+        // Solo tablas que existen (una migración vieja no corrida no rompe el backup).
+        $existen = array_flip(DB::get()->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        $pasadas = [];
+        $catalogo = array_values(array_filter(BackupTablas::SUCURSAL_CATALOGO, fn($t) => isset($existen[$t])));
+        if ($catalogo) $pasadas[] = ' ' . implode(' ', array_map('escapeshellarg', $catalogo));
+        foreach (BackupTablas::SUCURSAL_FILTROS as $tabla => $where) {
+            if (!isset($existen[$tabla])) continue;
+            $pasadas[] = ' --where=' . escapeshellarg(str_replace('{S}', (string)$sucursalId, $where)) . ' ' . escapeshellarg($tabla);
+        }
+
+        file_put_contents($archivo, "-- Logos POS — backup de la sucursal #{$sucursalId} (" . date('Y-m-d H:i:s') . ")\n-- Solo consulta: no se restaura desde la app.\n");
+        foreach ($pasadas as $p) {
+            $salida = [];
+            exec($base . $p . ' >> ' . escapeshellarg($archivo) . ' 2>&1', $salida, $codigo);
+            if ($codigo !== 0) {
+                @unlink($archivo);
+                throw new \RuntimeException('Falló el backup de la sucursal: ' . implode(' ', $salida));
+            }
+        }
+    }
+
+    /**
      * Reimporta SOLO las tablas de BackupTablas::LIVIANO desde $archivo — a
      * diferencia de restaurarDesde(), NO hace DROP DATABASE. mysqldump ya
      * emite DROP TABLE IF EXISTS + CREATE TABLE por cada tabla volcada, así

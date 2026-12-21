@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Validadores.php';
+require_once __DIR__ . '/../helpers/Sucursal.php';
 
 class IvaController {
 
@@ -16,7 +17,24 @@ class IvaController {
         return [$desde, $hasta];
     }
 
+    /**
+     * Multisucursal (Fase 5): libro general o de una sucursal (?sucursal_id=).
+     * Respeta además el alcance de la Fase 4 (con exclusividad, la sucursal
+     * activa). Con el modo apagado no agrega nada.
+     */
+    private static function filtroSucursal(string $col, array &$params): string {
+        $sql = '';
+        if (Sucursal::modoMulti() && isset($_GET['sucursal_id']) && is_numeric($_GET['sucursal_id'])) {
+            $sql .= " AND $col = ?";
+            $params[] = (int)$_GET['sucursal_id'];
+        }
+        if ($f = Sucursal::filtroSql($col, $params)) $sql .= ' AND ' . $f;
+        return $sql;
+    }
+
     private function consultaVentas(string $desde, string $hasta): array {
+        $params = [$desde, $hasta];
+        $suc = self::filtroSucursal('v.sucursal_id', $params);
         $stmt = DB::get()->prepare("
             SELECT
                 v.id,
@@ -55,11 +73,11 @@ class IvaController {
             LEFT JOIN productos p    ON p.id  = vi.producto_id
             WHERE v.estado != 'anulado'
               AND v.tipo_comprobante NOT IN ('Presupuesto', 'Remito', 'X')
-              AND v.fecha BETWEEN ? AND ?
+              AND v.fecha BETWEEN ? AND ?$suc
             GROUP BY v.id
             ORDER BY v.fecha ASC, v.id ASC
         ");
-        $stmt->execute([$desde, $hasta]);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
         $totales = ['total' => 0, 'neto_21' => 0, 'iva_21' => 0, 'neto_105' => 0, 'iva_105' => 0, 'neto_exento' => 0];
@@ -83,6 +101,8 @@ class IvaController {
     }
 
     private function consultaCompras(string $desde, string $hasta): array {
+        $params = [$desde, $hasta];
+        $suc = self::filtroSucursal('c.sucursal_id', $params);
         $stmt = DB::get()->prepare("
             SELECT
                 c.id,
@@ -120,11 +140,11 @@ class IvaController {
             LEFT JOIN proveedores pr ON pr.id = c.proveedor_id
             LEFT JOIN compra_items ci ON ci.compra_id = c.id
             WHERE c.estado != 'anulado'
-              AND c.fecha BETWEEN ? AND ?
+              AND c.fecha BETWEEN ? AND ?$suc
             GROUP BY c.id
             ORDER BY c.fecha ASC, c.id ASC
         ");
-        $stmt->execute([$desde, $hasta]);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
         $totales = ['total' => 0, 'subtotal' => 0, 'iva_total' => 0, 'percepcion_iibb' => 0,

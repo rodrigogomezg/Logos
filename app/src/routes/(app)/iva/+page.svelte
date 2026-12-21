@@ -3,6 +3,12 @@
 	import { api } from '$lib/api';
 	import { toast_ } from '$lib/toast';
 	import { setTourSteps, type TourStep } from '$lib/tour';
+	import { sucursalesParaFiltro, type OpcionFiltro } from '$lib/operativa';
+
+	// Libro general o por sucursal (multisucursal, Fase 5).
+	let filtroSucursales = $state<OpcionFiltro[]>([]);
+	let fSucursal = $state('');
+	const qsSuc = () => (fSucursal ? `&sucursal_id=${fSucursal}` : '');
 
 	type FilaVenta = {
 		fecha: string;
@@ -77,7 +83,7 @@
 	async function cargar() {
 		if (!desde || !hasta) return;
 		cargando = true;
-		const res = await api(`/iva/${tipoActual}?desde=${desde}&hasta=${hasta}`);
+		const res = await api(`/iva/${tipoActual}?desde=${desde}&hasta=${hasta}${qsSuc()}`);
 		const data = await res.json();
 		if (!res.ok) {
 			toast_(data.error || 'Error al cargar el libro IVA', 'err');
@@ -93,7 +99,7 @@
 
 	async function exportar() {
 		if (!desde || !hasta) return;
-		const res = await api(`/iva/export?tipo=${tipoActual}&desde=${desde}&hasta=${hasta}`);
+		const res = await api(`/iva/export?tipo=${tipoActual}&desde=${desde}&hasta=${hasta}${qsSuc()}`);
 		if (!res.ok) {
 			const e = await res.json().catch(() => ({}));
 			toast_(e.error ?? 'Error al exportar', 'err');
@@ -148,6 +154,7 @@
 
 	onMount(() => {
 		setTourSteps('iva', TOUR_STEPS);
+		sucursalesParaFiltro().then((l) => (filtroSucursales = l));
 	});
 </script>
 
@@ -166,6 +173,12 @@
 		<input type="date" class="tb-input" bind:value={desde} />
 		<span class="tb-lbl">Hasta</span>
 		<input type="date" class="tb-input" bind:value={hasta} />
+		{#if filtroSucursales.length}
+			<select class="tb-input" title="Sucursal" aria-label="Sucursal" bind:value={fSucursal}>
+				<option value="">General (toda la empresa)</option>
+				{#each filtroSucursales as s (s.id)}<option value={String(s.id)}>{s.nombre}</option>{/each}
+			</select>
+		{/if}
 		<button class="btn-accion" onclick={cargar}>Aplicar</button>
 		<div class="tb-sep"></div>
 		<button class="btn-accion export" onclick={exportar}>Exportar CSV</button>

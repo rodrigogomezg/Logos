@@ -4,6 +4,11 @@
 	import { api } from '$lib/api';
 	import { puede, leerSesion } from '$lib/session';
 	import { setTourSteps, type TourStep } from '$lib/tour';
+	import { esSuperadmin } from '$lib/session';
+	import { sucursalesParaFiltro, type OpcionFiltro } from '$lib/operativa';
+
+	let filtroSucursales = $state<OpcionFiltro[]>([]);
+	let fSucursal = $state('');
 
 	type LogRow = {
 		fecha: string;
@@ -111,6 +116,7 @@
 		if (hasta) params.set('hasta', hasta);
 		if (accion) params.set('accion', accion);
 		if (equipo.trim()) params.set('equipo', equipo.trim());
+		if (fSucursal) params.set('sucursal_id', fSucursal);
 
 		const res = await api(`/log-acciones?${params}`);
 		const data = await res.json();
@@ -155,6 +161,7 @@
 			return;
 		}
 		listo = true;
+		if (esSuperadmin()) sucursalesParaFiltro().then((l) => (filtroSucursales = l));
 		cargar();
 		setTourSteps('log', TOUR_STEPS);
 	});
@@ -211,6 +218,15 @@
 			<label for="f-equipo">Equipo</label>
 			<input id="f-equipo" type="text" placeholder="Nombre del equipo" style="width:150px" bind:value={equipo} />
 		</div>
+		{#if filtroSucursales.length}
+			<div>
+				<label for="f-sucursal">Sucursal</label>
+				<select id="f-sucursal" bind:value={fSucursal}>
+					<option value="">Todas</option>
+					{#each filtroSucursales as s (s.id)}<option value={String(s.id)}>{s.nombre}</option>{/each}
+				</select>
+			</div>
+		{/if}
 		<button class="btn-buscar" onclick={cargar}>Buscar</button>
 	</div>
 

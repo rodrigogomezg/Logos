@@ -193,3 +193,36 @@ export function setCajaOperativa(cajaId: number, cajaIdDeLogin: number): void {
 	}
 	window.dispatchEvent(new CustomEvent('caja-changed', { detail: { caja_id: cajaId } }));
 }
+
+// ── Filtros de reportes por sucursal / caja (multisucursal, Fase 5) ──
+// Listas para los selectores de filtro. Vacías con el modo apagado o con una
+// sola sucursal: ahí la pantalla no muestra el selector (queda como antes).
+// El servidor ya recorta cada lista a lo que el usuario puede ver.
+export type OpcionFiltro = { id: number; nombre: string; sucursal_id?: number | null };
+
+export async function sucursalesParaFiltro(): Promise<OpcionFiltro[]> {
+	const s = leerSesion();
+	if (!s?.multisucursal) return [];
+	try {
+		const r = await fetch(apiUrl('/sucursales'), { headers: { 'X-Auth-Token': s.token } });
+		if (!r.ok) return [];
+		const d = await r.json();
+		const lista: OpcionFiltro[] = (Array.isArray(d) ? d : d.sucursales || []).map((x: OpcionFiltro) => ({ id: x.id, nombre: x.nombre }));
+		return lista.length > 1 ? lista : [];
+	} catch {
+		return [];
+	}
+}
+
+export async function cajasParaFiltro(): Promise<OpcionFiltro[]> {
+	const s = leerSesion();
+	if (!s) return [];
+	try {
+		const r = await fetch(apiUrl('/cajas'), { headers: { 'X-Auth-Token': s.token } });
+		if (!r.ok) return [];
+		const d: (OpcionFiltro & { activo?: boolean | number })[] = await r.json();
+		return d.filter((c) => c.activo !== false && c.activo !== 0).map((c) => ({ id: c.id, nombre: c.nombre, sucursal_id: c.sucursal_id ?? 1 }));
+	} catch {
+		return [];
+	}
+}

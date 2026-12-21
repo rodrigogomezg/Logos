@@ -21,6 +21,8 @@ class LogAccionesController {
         require_once __DIR__ . '/../helpers/Sucursal.php';
         if (Sucursal::modoMulti() && !Auth::esSuperadmin()) {
             $donde[] = 'sucursal_id = ?'; $params[] = Sucursal::activa();
+        } elseif (Sucursal::modoMulti() && isset($_GET['sucursal_id']) && is_numeric($_GET['sucursal_id'])) {
+            $donde[] = 'sucursal_id = ?'; $params[] = (int)$_GET['sucursal_id'];
         }
 
         $where  = $donde ? 'WHERE ' . implode(' AND ', $donde) : '';

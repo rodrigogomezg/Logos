@@ -3,7 +3,7 @@
 	import type { ChartConfiguration } from 'chart.js';
 	import { api } from '$lib/api';
 	import { leerSesion, puede } from '$lib/session';
-	import { cajaOperativaId } from '$lib/operativa';
+	import { cajaOperativaId, sucursalesParaFiltro, cajasParaFiltro, type OpcionFiltro } from '$lib/operativa';
 	import { chartjs } from '$lib/chart-action';
 	import { setTourSteps, type TourStep } from '$lib/tour';
 
@@ -135,6 +135,21 @@
 	let tendenciaDatos = $state<(DashData | null)[]>([]);
 	let productosTab = $state<'top' | 'crit'>('top');
 
+	// Filtros empresa / sucursal / caja (Fase 5). Vacío = toda la empresa
+	// (o, con exclusividad, la sucursal en la que se trabaja).
+	let filtroSucursales = $state<OpcionFiltro[]>([]);
+	let filtroCajas = $state<OpcionFiltro[]>([]);
+	let fSucursal = $state('');
+	let fCaja = $state('');
+	const cajasVisibles = $derived(fSucursal ? filtroCajas.filter((c) => String(c.sucursal_id) === fSucursal) : filtroCajas);
+	function qsFiltro(): string {
+		return (fSucursal ? `&sucursal_id=${fSucursal}` : '') + (fCaja ? `&caja_id=${fCaja}` : '');
+	}
+	function onFiltroSucursal() {
+		if (fCaja && !cajasVisibles.some((c) => String(c.id) === fCaja)) fCaja = '';
+		cargar();
+	}
+
 	async function cargar() {
 		refrescando = true;
 		const { desde: d, hasta: h } = calcFechas(periodoTipo, desde, hasta);
@@ -146,13 +161,13 @@
 		const feedUrl = veLog ? '/log-acciones?limit=25' : `/ventas?fecha_desde=${hoyFecha()}&fecha_hasta=${hoyFecha()}&limit=20`;
 
 		const [r1, r2, r3, r4, r5, r6, r7] = await Promise.allSettled([
-			api(`/ventas/dashboard?desde=${d}&hasta=${h}`).then((r) => r.json()),
+			api(`/ventas/dashboard?desde=${d}&hasta=${h}${qsFiltro()}`).then((r) => r.json()),
 			cajaId ? api(`/caja-turnos/actual?caja_id=${cajaId}`).then((r) => r.json()) : Promise.resolve(null),
 			api('/stock?stock_filter=stock_bajo&per_page=20').then((r) => r.json()),
 			api(feedUrl).then((r) => r.json()),
 			turnosUrl ? api(turnosUrl).then((r) => r.json()) : Promise.resolve(null),
 			veCc ? api('/cc/aging?entidad_tipo=cliente').then((r) => r.json()) : Promise.resolve(null),
-			api(`/ventas/dashboard?desde=${prevRango.desde}&hasta=${prevRango.hasta}`).then((r) => r.json())
+			api(`/ventas/dashboard?desde=${prevRango.desde}&hasta=${prevRango.hasta}${qsFiltro()}`).then((r) => r.json())
 		]);
 
 		dash = r1.status === 'fulfilled' && r1.value && !r1.value.error ? r1.value : null;
@@ -176,7 +191,7 @@
 
 		const meses = ultimos6Meses();
 		tendenciaMeses = meses;
-		const tendRes = await Promise.allSettled(meses.map((m) => api(`/ventas/dashboard?desde=${m.desde}&hasta=${m.hasta}`).then((r) => r.json())));
+		const tendRes = await Promise.allSettled(meses.map((m) => api(`/ventas/dashboard?desde=${m.desde}&hasta=${m.hasta}${qsFiltro()}`).then((r) => r.json())));
 		tendenciaDatos = tendRes.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
 
 		if (esAdmin) {
@@ -689,6 +704,8 @@
 
 	onMount(() => {
 		setTourSteps('dashboard', TOUR_STEPS);
+		sucursalesParaFiltro().then((l) => (filtroSucursales = l));
+		if (veCajas) cajasParaFiltro().then((l) => (filtroCajas = l.length > 1 ? l : []));
 	});
 </script>
 
@@ -706,6 +723,19 @@
 	<input type="date" class="tb-date" bind:value={desde} onchange={onFechaManual} />
 	<span style="color:var(--gris3);font-size:12px;flex-shrink:0">→</span>
 	<input type="date" class="tb-date" bind:value={hasta} onchange={onFechaManual} />
+	{#if filtroSucursales.length}
+		<div class="tb-sep"></div>
+		<select class="tb-date" title="Sucursal" aria-label="Sucursal" bind:value={fSucursal} onchange={onFiltroSucursal}>
+			<option value="">Toda la empresa</option>
+			{#each filtroSucursales as s (s.id)}<option value={String(s.id)}>{s.nombre}</option>{/each}
+		</select>
+	{/if}
+	{#if cajasVisibles.length}
+		<select class="tb-date" title="Caja" aria-label="Caja" bind:value={fCaja} onchange={cargar}>
+			<option value="">Todas las cajas</option>
+			{#each cajasVisibles as c (c.id)}<option value={String(c.id)}>{c.nombre}</option>{/each}
+		</select>
+	{/if}
 	<button class="tb-refresh" disabled={refrescando} onclick={cargar}>
 		<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
 		Actualizar
