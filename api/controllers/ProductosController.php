@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/ReglasPrecioHelper.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class ProductosController {
 
@@ -83,7 +84,21 @@ class ProductosController {
         if ($marca     !== '') { $where[] = 'marca = ?';     $params[] = $marca;     }
         if ($proveedor !== '') { $where[] = 'proveedor = ?'; $params[] = $proveedor; }
         if ($categoria !== '') { $where[] = 'categoria = ?'; $params[] = $categoria; }
-        if ($con_stock)        { $where[] = 'stock_actual > 0'; }
+        // Modo multisucursal con depósito (el POS lo manda): stock_disponible,
+        // stock_deposito y "con stock" miran ESE depósito; stock_actual sigue
+        // siendo el total de la empresa. Modo simple: igual que siempre.
+        $depositoPos = null;
+        if (Sucursal::modoMulti() && isset($_GET['deposito_id']) && is_numeric($_GET['deposito_id'])) {
+            $depositoPos = (int)$_GET['deposito_id'];
+        }
+        if ($con_stock) {
+            if ($depositoPos !== null) {
+                $where[]  = 'COALESCE((SELECT sdc.stock_actual FROM stock_depositos sdc WHERE sdc.producto_id = p.id AND sdc.deposito_id = ?), 0) > 0';
+                $params[] = $depositoPos;
+            } else {
+                $where[] = 'stock_actual > 0';
+            }
+        }
 
         // Ordenar priorizando exactitud cuando se busca la frase completa
         if ($q !== '' && $exacto) {
@@ -99,24 +114,36 @@ class ProductosController {
 
         $params[] = $limit;
 
-        // stock_disponible = stock_actual menos reservas activas de OTROS carritos
-        $reservaSubq = $carrito_id !== ''
-            ? "p.stock_actual - COALESCE((SELECT SUM(sr.cantidad) FROM stock_reservas sr WHERE sr.producto_id = p.id AND sr.carrito_id != ? AND sr.vence_en > NOW()), 0)"
-            : "p.stock_actual";
-
-        if ($carrito_id !== '') {
-            // Insertar el parámetro del carrito_id al inicio de params (antes de WHERE params)
-            // Se necesita antes de los WHERE params porque la subconsulta va en SELECT
-            array_unshift($params, $carrito_id);
-            // El $limit que agregamos al final también se desplaza — no hace falta tocar nada más
+        $selParams = [];
+        if ($depositoPos !== null) {
+            $stockBase   = "COALESCE((SELECT sd.stock_actual FROM stock_depositos sd WHERE sd.producto_id = p.id AND sd.deposito_id = ?), 0)";
+            $selParams[] = $depositoPos;
+            $reservaSubq = $stockBase;
+            if ($carrito_id !== '') {
+                $reservaSubq .= " - COALESCE((SELECT SUM(sr.cantidad) FROM stock_reservas sr WHERE sr.producto_id = p.id AND sr.deposito_id = ? AND sr.carrito_id != ? AND sr.vence_en > NOW()), 0)";
+                $selParams[] = $depositoPos;
+                $selParams[] = $carrito_id;
+            }
+            $selDeposito = ", COALESCE((SELECT sd2.stock_actual FROM stock_depositos sd2 WHERE sd2.producto_id = p.id AND sd2.deposito_id = ?), 0) AS stock_deposito";
+            $selParams[] = $depositoPos;
+        } else {
+            // stock_disponible = stock_actual menos reservas activas de OTROS carritos
+            $reservaSubq = $carrito_id !== ''
+                ? "p.stock_actual - COALESCE((SELECT SUM(sr.cantidad) FROM stock_reservas sr WHERE sr.producto_id = p.id AND sr.carrito_id != ? AND sr.vence_en > NOW()), 0)"
+                : "p.stock_actual";
+            if ($carrito_id !== '') $selParams[] = $carrito_id;
+            $selDeposito = '';
         }
+        // Los parámetros del SELECT van antes que los del WHERE (y el $limit
+        // que ya está al final se desplaza solo).
+        $params = array_merge($selParams, $params);
 
         $sql = "
             SELECT p.id, p.codigo, p.codigo_secundario, p.nombre, p.marca, p.proveedor, p.categoria, p.subcategoria,
                    p.precio_venta, p.regla_precio_id, p.costo_actual, p.stock_actual, p.stock_minimo,
                    p.iva_porcentaje, p.unidad_medida, p.activo, p.publicado_web,
                    p.comisionable, p.comision_tipo, p.comision_valor,
-                   $reservaSubq AS stock_disponible
+                   $reservaSubq AS stock_disponible$selDeposito
             FROM productos p
             WHERE " . implode(' AND ', $where) . "
             ORDER BY $order
@@ -281,11 +308,29 @@ class ProductosController {
 
             $newId = (int)$db->lastInsertId();
 
+            if ($stock_inicial != 0) {
+                // El INSERT de arriba ya cargó el total (productos.stock_actual):
+                // acá solo falta el depósito, para que la suma por depósito
+                // coincida con el total (antes nunca se escribía y se desfasaban).
+                // Modo multi: el depósito elegido, si es de la sucursal activa o
+                // central; si no (o modo simple), el principal de la sucursal.
+                $sucIni = Sucursal::activa();
+                $depIni = Sucursal::depositoPrincipal($sucIni);
+                if (Sucursal::modoMulti() && isset($body['deposito_id']) && is_numeric($body['deposito_id'])
+                    && Stock::depositoValido((int)$body['deposito_id'], $sucIni)) {
+                    $depIni = (int)$body['deposito_id'];
+                }
+                $db->prepare("
+                    INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual)
+                    VALUES (?, ?, ?)
+                    ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)
+                ")->execute([$newId, $depIni, $stock_inicial]);
+            }
             if ($stock_inicial > 0) {
                 $db->prepare("
-                    INSERT INTO movimientos_stock (producto_id, tipo, cantidad, fecha)
-                    VALUES (?, 'entrada', ?, NOW())
-                ")->execute([$newId, $stock_inicial]);
+                    INSERT INTO movimientos_stock (producto_id, deposito_id, tipo, cantidad, fecha)
+                    VALUES (?, ?, 'entrada', ?, NOW())
+                ")->execute([$newId, $depIni, $stock_inicial]);
             }
 
             // Siempre, no solo si vino regla_precio_id explícita — puede heredar

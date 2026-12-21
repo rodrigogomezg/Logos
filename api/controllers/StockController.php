@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class StockController {
 
@@ -166,13 +167,34 @@ class StockController {
         ]);
     }
 
+    /**
+     * Depósito para un movimiento manual (ajuste, transferencia): el pedido
+     * si la sucursal activa lo puede usar (propio o central); si no vino
+     * ninguno, el principal de la sucursal activa. Pedido inválido → 400.
+     */
+    private static function depositoManual($pedido): int {
+        $suc = Sucursal::activa();
+        if ($pedido === null || $pedido === '' || !is_numeric($pedido)) return Sucursal::depositoPrincipal($suc);
+        $dep = (int)$pedido;
+        if (!Stock::depositoValido($dep, $suc)) {
+            // Modo simple: cualquier depósito activo de la empresa (lo de siempre).
+            $ok = false;
+            if (!Sucursal::modoMulti()) {
+                $s = DB::get()->prepare("SELECT 1 FROM depositos WHERE id = ? AND activo = 1");
+                $s->execute([$dep]);
+                $ok = (bool)$s->fetchColumn();
+            }
+            if (!$ok) json(400, ['error' => 'Depósito inválido para esta sucursal']);
+        }
+        return $dep;
+    }
+
     public function ajustar(): void {
         $body = json_decode(file_get_contents('php://input'), true);
 
         $producto_id = (int)($body['producto_id'] ?? 0);
         $tipo        = $body['tipo']     ?? '';
         $cantidad    = (float)($body['cantidad'] ?? 0);
-        $deposito_id = isset($body['deposito_id']) && is_numeric($body['deposito_id']) ? (int)$body['deposito_id'] : 1;
 
         if (!$producto_id || !in_array($tipo, ['entrada', 'salida', 'ajuste'], true) || $cantidad < 0) {
             json(400, ['error' => 'producto_id, tipo (entrada|salida|ajuste) y cantidad son requeridos']);
@@ -180,6 +202,7 @@ class StockController {
         if ($tipo !== 'ajuste' && $cantidad <= 0) {
             json(400, ['error' => 'cantidad debe ser mayor a 0 para entrada o salida']);
         }
+        $deposito_id = self::depositoManual($body['deposito_id'] ?? null);
 
         $db = DB::get();
         $stmt = $db->prepare("SELECT id, nombre, stock_actual FROM productos WHERE id = ?");
@@ -189,41 +212,16 @@ class StockController {
 
         $stock_anterior = (float)$producto['stock_actual'];
 
-        if ($tipo === 'ajuste') {
-            $mov_cantidad = $cantidad - $stock_anterior;
-        } elseif ($tipo === 'entrada') {
-            $mov_cantidad = $cantidad;
-        } else {
-            $mov_cantidad = -$cantidad;
-        }
-
         $db->beginTransaction();
         try {
-            // Actualizar stock total del producto
-            $db->prepare("
-                UPDATE productos
-                SET stock_actual = CASE
-                    WHEN ? = 'ajuste'  THEN ?
-                    WHEN ? = 'entrada' THEN stock_actual + ?
-                    ELSE                    stock_actual - ?
-                END
-                WHERE id = ?
-            ")->execute([$tipo, $cantidad, $tipo, $cantidad, $cantidad, $producto_id]);
-
-            // Actualizar stock por depósito
+            // "ajuste" deja el DEPÓSITO en la cantidad indicada (antes pisaba el
+            // total y el depósito con el mismo número, y con más de un depósito
+            // eso desfasaba la suma). Con un solo depósito es lo mismo de antes.
             if ($tipo === 'ajuste') {
-                $db->prepare("
-                    INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual)
-                    VALUES (?, ?, ?)
-                    ON DUPLICATE KEY UPDATE stock_actual = VALUES(stock_actual)
-                ")->execute([$producto_id, $deposito_id, $cantidad]);
+                $mov_cantidad = Stock::fijar($db, $producto_id, $deposito_id, $cantidad);
             } else {
-                $delta = $tipo === 'entrada' ? $cantidad : -$cantidad;
-                $db->prepare("
-                    INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual)
-                    VALUES (?, ?, ?)
-                    ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)
-                ")->execute([$producto_id, $deposito_id, $delta]);
+                $mov_cantidad = $tipo === 'entrada' ? $cantidad : -$cantidad;
+                Stock::mover($db, $producto_id, $deposito_id, $mov_cantidad);
             }
 
             $db->prepare("INSERT INTO movimientos_stock (producto_id, deposito_id, tipo, cantidad, fecha) VALUES (?, ?, ?, ?, NOW())")
@@ -235,17 +233,108 @@ class StockController {
             $stmt->execute([$producto_id]);
             $nuevo_stock = (float)$stmt->fetchColumn();
 
-            LogAcciones::registrar('ajuste_stock', 'producto', $producto_id, ['nombre' => $producto['nombre'], 'tipo' => $tipo, 'delta' => $mov_cantidad, 'stock_anterior' => $stock_anterior, 'stock_actual' => $nuevo_stock]);
+            LogAcciones::registrar('ajuste_stock', 'producto', $producto_id, ['nombre' => $producto['nombre'], 'tipo' => $tipo, 'delta' => $mov_cantidad, 'deposito_id' => $deposito_id, 'stock_anterior' => $stock_anterior, 'stock_actual' => $nuevo_stock]);
 
             json(200, [
                 'ok'             => true,
                 'stock_anterior' => $stock_anterior,
                 'stock_actual'   => $nuevo_stock,
+                'stock_deposito' => Stock::enDeposito($db, $producto_id, $deposito_id),
+                'deposito_id'    => $deposito_id,
                 'delta'          => $mov_cantidad,
             ]);
         } catch (Throwable $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) $db->rollBack();
             json(500, ['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * POST /stock/transferencia — mueve stock entre dos depósitos, al
+     * instante (sin estado "en tránsito"). El total del producto no cambia.
+     * Body: producto_id, origen_id, destino_id, cantidad.
+     */
+    public function transferir(): void {
+        $body = json_decode(file_get_contents('php://input'), true) ?: [];
+        $producto_id = (int)($body['producto_id'] ?? 0);
+        $cantidad    = (float)($body['cantidad'] ?? 0);
+        if (!$producto_id || $cantidad <= 0) json(400, ['error' => 'producto_id y una cantidad mayor a 0 son requeridos']);
+
+        if (!isset($body['origen_id']) || !is_numeric($body['origen_id'])) json(400, ['error' => 'Elegí el depósito de origen']);
+        $origen  = self::depositoManual($body['origen_id']);
+        // El destino puede ser de otra sucursal (se manda mercadería de una a
+        // otra): alcanza con que exista y esté activo.
+        $destino = isset($body['destino_id']) && is_numeric($body['destino_id']) ? (int)$body['destino_id'] : 0;
+        $db = DB::get();
+        $s = $db->prepare("SELECT nombre FROM depositos WHERE id = ? AND activo = 1");
+        $s->execute([$destino]);
+        if ($s->fetchColumn() === false) json(400, ['error' => 'Depósito destino inválido']);
+        if ($origen === $destino) json(400, ['error' => 'El origen y el destino son el mismo depósito']);
+
+        $stmt = $db->prepare("SELECT nombre FROM productos WHERE id = ?");
+        $stmt->execute([$producto_id]);
+        $nombre = $stmt->fetchColumn();
+        if ($nombre === false) json(404, ['error' => 'Producto no encontrado']);
+
+        $db->beginTransaction();
+        try {
+            $hay = Stock::enDeposito($db, $producto_id, $origen, true);
+            if ($hay + 0.0001 < $cantidad) {
+                $db->rollBack();
+                json(422, ['error' => 'No hay stock suficiente en el depósito de origen', 'disponible' => $hay]);
+            }
+            Stock::mover($db, $producto_id, $origen, -$cantidad);
+            Stock::mover($db, $producto_id, $destino, $cantidad);
+            $ins = $db->prepare("INSERT INTO movimientos_stock (producto_id, deposito_id, tipo, cantidad, fecha) VALUES (?, ?, 'transferencia', ?, NOW())");
+            $ins->execute([$producto_id, $origen, -$cantidad]);
+            $ins->execute([$producto_id, $destino, $cantidad]);
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            json(500, ['error' => $e->getMessage()]);
+        }
+
+        LogAcciones::registrar('transferencia_stock', 'producto', $producto_id, ['nombre' => $nombre, 'origen_id' => $origen, 'destino_id' => $destino, 'cantidad' => $cantidad]);
+        json(200, [
+            'ok'      => true,
+            'origen'  => Stock::enDeposito($db, $producto_id, $origen),
+            'destino' => Stock::enDeposito($db, $producto_id, $destino),
+        ]);
+    }
+
+    /**
+     * GET /stock/depositos?producto_id=N — desglose del stock de un producto
+     * por depósito, con la sucursal de cada uno. Incluye depósitos en 0.
+     */
+    public function porDeposito(): void {
+        $producto_id = isset($_GET['producto_id']) && is_numeric($_GET['producto_id']) ? (int)$_GET['producto_id'] : 0;
+        if (!$producto_id) json(400, ['error' => 'producto_id requerido']);
+        $db = DB::get();
+        try {
+            $central = $db->query("SHOW COLUMNS FROM depositos LIKE 'es_central'")->fetch() ? 'd.es_central' : '0';
+        } catch (Throwable $e) {
+            $central = '0';
+        }
+        $stmt = $db->prepare("
+            SELECT d.id AS deposito_id, d.nombre AS deposito, d.sucursal_id, s.nombre AS sucursal,
+                   $central AS es_central, d.es_principal,
+                   COALESCE(sd.stock_actual, 0) AS stock
+            FROM depositos d
+            LEFT JOIN sucursales s ON s.id = d.sucursal_id
+            LEFT JOIN stock_depositos sd ON sd.deposito_id = d.id AND sd.producto_id = ?
+            WHERE d.activo = 1 OR COALESCE(sd.stock_actual, 0) <> 0
+            ORDER BY $central DESC, d.sucursal_id, d.es_principal DESC, d.nombre
+        ");
+        $stmt->execute([$producto_id]);
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            $r['deposito_id']  = (int)$r['deposito_id'];
+            $r['sucursal_id']  = (int)$r['sucursal_id'];
+            $r['es_central']   = (bool)$r['es_central'];
+            $r['es_principal'] = (bool)$r['es_principal'];
+            $r['stock']        = (float)$r['stock'];
+        }
+        unset($r);
+        json(200, $rows);
     }
 }

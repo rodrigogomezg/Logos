@@ -7,6 +7,7 @@ require_once __DIR__ . '/../helpers/Validadores.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
 require_once __DIR__ . '/../helpers/Numerador.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class VentasController {
 
@@ -820,7 +821,12 @@ class VentasController {
         // de donde se descuenta el stock.
         $sucursal_id = Sucursal::deCaja($caja_id);
         Sucursal::requireOperativa($sucursal_id);
-        $deposito_id = Sucursal::depositoPrincipal($sucursal_id);
+        // Modo simple: el depósito principal, como siempre. Modo multi: el
+        // elegido en el POS (si es de esta sucursal o central) o el de la caja.
+        $deposito_id = Stock::depositoParaVenta(
+            $sucursal_id, $caja_id,
+            isset($body['deposito_id']) && is_numeric($body['deposito_id']) ? (int)$body['deposito_id'] : null
+        );
         if ($caja_id !== null) {
             $stmt = $db->prepare("SELECT tipo FROM cajas WHERE id = ?");
             $stmt->execute([$caja_id]);
@@ -851,7 +857,7 @@ class VentasController {
         // Cargar y validar cada ítem
         $items_validados  = [];
         $total            = 0;
-        $permitirSinStock = (bool)(Configuracion::get()['ventas_sin_stock'] ?? false);
+        $permitirSinStock = Stock::permiteSinStock($sucursal_id);
 
         foreach ($items as $i => $item) {
             $producto_id    = isset($item['producto_id'])    ? (int)$item['producto_id']       : null;
@@ -869,21 +875,14 @@ class VentasController {
                 json(404, ['error' => "Producto $producto_id no encontrado o inactivo"]);
             }
 
-            // Verificar stock disponible (descontando reservas de otros carritos)
-            $stmtStock = $db->prepare("
-                SELECT p.stock_actual - COALESCE((
-                    SELECT SUM(sr.cantidad) FROM stock_reservas sr
-                    WHERE sr.producto_id = p.id
-                      AND sr.carrito_id != ?
-                      AND sr.vence_en > NOW()
-                ), 0) AS disponible
-                FROM productos p WHERE p.id = ?
-            ");
-            $stmtStock->execute([$carrito_id ?: '', $producto_id]);
-            $disponible = (float)($stmtStock->fetchColumn() ?? $producto['stock_actual']);
+            // Verificar stock disponible (descontando reservas de otros
+            // carritos). Modo multi: el del depósito desde el que se vende.
+            $disponible = Stock::disponible($db, $producto_id, $deposito_id, $carrito_id);
             if ($disponible < $cantidad && !$permitirSinStock) {
                 json(422, [
-                    'error'       => "Stock insuficiente para \"{$producto['nombre']}\"",
+                    'error'       => Sucursal::modoMulti()
+                        ? "Stock insuficiente para \"{$producto['nombre']}\" en este depósito"
+                        : "Stock insuficiente para \"{$producto['nombre']}\"",
                     'disponible'  => max(0, $disponible),
                     'solicitado'  => $cantidad,
                 ]);
@@ -1446,7 +1445,7 @@ class VentasController {
         $turno_id        = null;
         $sucursal_id_uni = Sucursal::deCaja($caja_id);
         Sucursal::requireOperativa($sucursal_id_uni);
-        $deposito_id_uni = Sucursal::depositoPrincipal($sucursal_id_uni);
+        $deposito_id_uni = Stock::depositoParaVenta($sucursal_id_uni, $caja_id, null);
         if ($caja_id !== null) {
             $stmt = $db->prepare("SELECT tipo FROM cajas WHERE id = ?");
             $stmt->execute([$caja_id]);

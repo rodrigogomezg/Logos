@@ -33,6 +33,20 @@ class SucursalesController {
             $r['activo']               = (bool)$r['activo'];
             $r['deposito_principal_id'] = $r['deposito_principal_id'] !== null ? (int)$r['deposito_principal_id'] : null;
         }
+        unset($r);
+        // Modo multi: "vender sin stock" propio de la sucursal (null = el de la empresa).
+        if (Sucursal::modoMulti()) {
+            try {
+                $vss = $db->query("SELECT id, ventas_sin_stock FROM sucursales")->fetchAll(PDO::FETCH_KEY_PAIR);
+            } catch (\Throwable $e) {
+                $vss = []; // migración 93 sin aplicar
+            }
+            foreach ($rows as &$r) {
+                $v = $vss[$r['id']] ?? null;
+                $r['ventas_sin_stock'] = $v === null ? null : (bool)$v;
+            }
+            unset($r);
+        }
         json(200, $rows);
     }
 
@@ -136,10 +150,23 @@ class SucursalesController {
             $sets[]   = 'activo = ?';
             $params[] = $body['activo'] ? 1 : 0;
         }
-        if (empty($sets)) json(400, ['error' => 'Nada que actualizar']);
+        $vssCambia = Sucursal::modoMulti() && array_key_exists('ventas_sin_stock', $body);
+        if (empty($sets) && !$vssCambia) json(400, ['error' => 'Nada que actualizar']);
 
-        $params[] = $id;
-        $db->prepare("UPDATE sucursales SET " . implode(', ', $sets) . " WHERE id = ?")->execute($params);
+        if ($sets) {
+            $params[] = $id;
+            $db->prepare("UPDATE sucursales SET " . implode(', ', $sets) . " WHERE id = ?")->execute($params);
+        }
+        // "Vender sin stock" de la sucursal: null = lo de la empresa.
+        if ($vssCambia) {
+            $v = $body['ventas_sin_stock'];
+            $v = ($v === null || $v === '') ? null : ($v ? 1 : 0);
+            try {
+                $db->prepare("UPDATE sucursales SET ventas_sin_stock = ? WHERE id = ?")->execute([$v, $id]);
+            } catch (\Throwable $e) {
+                json(409, ['error' => 'Falta una actualización de la base para guardar esto. Reiniciá el programa.']);
+            }
+        }
         json(200, ['ok' => true]);
     }
 

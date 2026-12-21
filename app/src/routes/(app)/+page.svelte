@@ -7,7 +7,7 @@
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
 	import { leerSesion } from '$lib/session';
-	import { cajaOperativaId, sucursalActivaInactiva } from '$lib/operativa';
+	import { cajaOperativaId, sucursalActivaInactiva, tieneMultiSucursal } from '$lib/operativa';
 	const sucursalInactiva = sucursalActivaInactiva();
 	import { preguntarOcultarDescuentos } from '$lib/descuento-prompt';
 	import { setTourSteps, type TourStep } from '$lib/tour';
@@ -33,6 +33,7 @@
 		nombre: string;
 		precio_venta: number;
 		stock_actual: number;
+		stock_deposito?: number;
 		marca?: string | null;
 		proveedor?: string | null;
 		categoria?: string | null;
@@ -151,6 +152,33 @@
 		return c % 1 === 0 ? String(c) : c.toFixed(2);
 	});
 
+	// ── Depósito desde el que vende (solo modo multisucursal) ───────
+	// Arranca en el de la caja; se puede cambiar para esta venta. El stock que
+	// se muestra, las reservas y la validación al confirmar son de ese depósito.
+	type DepositoPos = { id: number; nombre: string; es_central?: boolean; activo?: boolean };
+	let depositosPos = $state<DepositoPos[]>([]);
+	let depositoPos = $state<number | null>(null);
+	const qDep = () => (depositoPos ? `&deposito_id=${depositoPos}` : '');
+	async function cargarDepositosPos() {
+		if (!tieneMultiSucursal(leerSesion())) return;
+		try {
+			const cajaId = cajaOperativaId();
+			const cajas: { id: number; sucursal_id: number | null; deposito_efectivo_id?: number }[] = await (await api('/cajas')).json();
+			const caja = Array.isArray(cajas) ? cajas.find((c) => c.id === cajaId) : undefined;
+			if (!caja?.sucursal_id) return;
+			const deps: DepositoPos[] = await (await api(`/sucursales/depositos?sucursal_id=${caja.sucursal_id}`)).json();
+			depositosPos = Array.isArray(deps) ? deps.filter((d) => d.activo !== false) : [];
+			depositoPos = caja.deposito_efectivo_id ?? depositosPos[0]?.id ?? null;
+		} catch {
+			/* sin selector: el servidor usa el depósito de la caja */
+		}
+	}
+	function cambiarDepositoPos(id: number) {
+		depositoPos = id;
+		sincronizarReservas();
+		toast_(`Vendiendo desde: ${depositosPos.find((d) => d.id === id)?.nombre ?? ''}`, 'ok');
+	}
+
 	// ── Búsqueda por código exacto ────────────────────────────────
 	let inputCodigo = $state('');
 	let codEstado = $state<'ok' | 'err' | ''>('');
@@ -158,7 +186,7 @@
 
 	async function fetchCodigo(cod: string) {
 		try {
-			const r = await api(`/productos?q=${encodeURIComponent(cod)}&exacto=1&limit=10&carrito_id=${encodeURIComponent(CARRITO_ID)}`);
+			const r = await api(`/productos?q=${encodeURIComponent(cod)}&exacto=1&limit=10&carrito_id=${encodeURIComponent(CARRITO_ID)}${qDep()}`);
 			const d: ProductoBusqueda[] = await r.json();
 			if (!Array.isArray(d)) return;
 			const exacto = d.find((p) => p.codigo.toLowerCase() === cod.toLowerCase());
@@ -209,7 +237,7 @@
 	}
 	async function fetchRapido(q: string) {
 		try {
-			const r = await api(`/productos?q=${encodeURIComponent(q)}&limit=25&carrito_id=${encodeURIComponent(CARRITO_ID)}`);
+			const r = await api(`/productos?q=${encodeURIComponent(q)}&limit=25&carrito_id=${encodeURIComponent(CARRITO_ID)}${qDep()}`);
 			const d = await r.json();
 			if (!Array.isArray(d) || !d.length) {
 				ddRapidoVisible = false;
@@ -544,7 +572,7 @@
 				const r = await api('/reservas', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ carrito_id: CARRITO_ID, items: items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad })) })
+					body: JSON.stringify({ carrito_id: CARRITO_ID, deposito_id: depositoPos, items: items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad })) })
 				});
 				if (!r.ok) return;
 				const d = await r.json();
@@ -866,6 +894,7 @@
 			carrito_id: CARRITO_ID,
 			cliente_id: clienteActual?.id ?? null,
 			caja_id: cajaOperativaId(),
+			deposito_id: depositoPos,
 			usuario_id: leerSesion()?.usuario_id ?? null,
 			tipo_comprobante: tipoComp,
 			tipo_pago: esMixto ? 'mixto' : tipoPagoSel,
@@ -1156,6 +1185,7 @@
 		if (fMarca) params.set('marca', fMarca);
 		if (fCategoria) params.set('categoria', fCategoria);
 		if (fConStock) params.set('con_stock', '1');
+		if (depositoPos) params.set('deposito_id', String(depositoPos));
 		try {
 			const r = await api(`/productos?${params}`);
 			const d = await r.json();
@@ -1528,6 +1558,7 @@
 		cargarVendedoresInit();
 		filtrarTiposComprobanteInit();
 		codInputEl?.focus();
+		cargarDepositosPos();
 		initEditarVenta().then(() => initCopiaVenta());
 		setTourSteps('index', TOUR_STEPS);
 	});
@@ -1601,6 +1632,14 @@
 			<option value="PRESUPUESTO" hidden={tiposCompHabilitados ? !tiposCompHabilitados.includes('PRESUPUESTO') : false}>Presupuesto</option>
 		</select>
 	</div>
+	{#if depositosPos.length > 1}
+		<div class="tb-comp">
+			<label for="pos-deposito">Depósito</label>
+			<select id="pos-deposito" title="Depósito desde el que sale la mercadería de esta venta" value={depositoPos} onchange={(e) => cambiarDepositoPos(Number((e.target as HTMLSelectElement).value))}>
+				{#each depositosPos as d (d.id)}<option value={d.id}>{d.nombre}{d.es_central ? ' (central)' : ''}</option>{/each}
+			</select>
+		</div>
+	{/if}
 	<div class="tb-fecha">
 		<label for="fecha-venta">Fecha</label>
 		<input type="date" id="fecha-venta" class:fecha-modificada={fechaModificada} bind:value={fechaVenta} />
@@ -1930,14 +1969,15 @@
 						<tbody>
 							{#each modalResultados as p, i (p.id)}
 								{@const isSel = catalogoSel.has(p.id)}
-								{@const stockVal = Number(p.stock_actual) % 1 === 0 ? Number(p.stock_actual) : Number(p.stock_actual).toFixed(2)}
+								{@const stockN = Number(p.stock_deposito ?? p.stock_actual)}
+								{@const stockVal = stockN % 1 === 0 ? stockN : stockN.toFixed(2)}
 								<tr class:seleccionado={isSel} class:activo={i === modalIdx} onclick={() => toggleSeleccion(p)} onmouseenter={() => (modalIdx = i)}>
 									<td class="check-col"><span class="check-mark">{isSel ? '✓' : ''}</span></td>
 									<td><span class="codigo">{p.codigo}</span></td>
 									<td><span class="nombre">{p.nombre}</span><br /><span class="marca">{p.marca ?? ''}</span></td>
 									<td>{p.proveedor ?? '—'}</td>
 									<td>{p.categoria ?? '—'}</td>
-									<td class="r {stockClass(p.stock_actual)}">{stockVal}</td>
+									<td class="r {stockClass(stockN)}">{stockVal}</td>
 									<td class="r precio-td">{fmt(p.precio_venta)}</td>
 								</tr>
 							{/each}

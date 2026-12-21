@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class ReservasController {
 
@@ -29,7 +30,12 @@ class ReservasController {
         // Limpiar reservas vencidas de paso (lazy cleanup)
         $db->exec("DELETE FROM stock_reservas WHERE vence_en < NOW()");
 
-        $deposito_id = (int)($body['deposito_id'] ?? 1);
+        // Modo multi: las reservas son del depósito desde el que vende el POS
+        // (validado contra la sucursal activa). Modo simple: se ignora.
+        $deposito_id = Stock::depositoParaVenta(
+            Sucursal::activa(), null,
+            isset($body['deposito_id']) && is_numeric($body['deposito_id']) ? (int)$body['deposito_id'] : null
+        );
         $vence_en    = date('Y-m-d H:i:s', strtotime('+' . self::DURACION_MINUTOS . ' minutes'));
 
         $bloqueados = [];
@@ -44,19 +50,9 @@ class ReservasController {
                 $cant    = (float)($item['cantidad']    ?? 0);
                 if ($prod_id <= 0 || $cant <= 0) continue;
 
-                // Stock disponible para este carrito = stock_actual − reservas de OTROS carritos
-                $stmtDisp = $db->prepare("
-                    SELECT p.stock_actual - COALESCE((
-                        SELECT SUM(sr.cantidad)
-                        FROM stock_reservas sr
-                        WHERE sr.producto_id = p.id
-                          AND sr.carrito_id  != ?
-                          AND sr.vence_en    > NOW()
-                    ), 0) AS disponible
-                    FROM productos p WHERE p.id = ?
-                ");
-                $stmtDisp->execute([$carrito_id, $prod_id]);
-                $disponible = (float)($stmtDisp->fetchColumn() ?? 0);
+                // Disponible para este carrito = stock − reservas de OTROS carritos
+                // (modo multi: del depósito; modo simple: del total, como siempre)
+                $disponible = Stock::disponible($db, $prod_id, $deposito_id, $carrito_id);
 
                 // Reservar lo que haya disponible (no bloqueamos la reserva, pero avisamos)
                 $cant_reservar = min($cant, max(0, $disponible));

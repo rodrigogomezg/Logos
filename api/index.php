@@ -231,6 +231,8 @@ try {
             }
             match (true) {
                 $metodo === 'GET'  && $accion === 'alertas'      => $ctrl->alertas(),
+                $metodo === 'GET'  && $accion === 'depositos'    => $ctrl->porDeposito(),
+                $metodo === 'POST' && $accion === 'transferencia' => $ctrl->transferir(),
                 $metodo === 'GET'  && isset($_GET['historial'])   => $ctrl->historial(),
                 $metodo === 'GET'                                  => $ctrl->listarProductos(),
                 $metodo === 'POST'                                 => $ctrl->ajustar(),
@@ -269,12 +271,14 @@ try {
             };
         })(),
 
-        'reservas' => (function () use ($metodo, $id) {
+        'reservas' => (function () use ($metodo, $id, $accion) {
             require_once __DIR__ . '/controllers/ReservasController.php';
             $ctrl = new ReservasController();
             match (true) {
                 $metodo === 'POST'                    => $ctrl->sincronizar(),
-                $metodo === 'DELETE' && $id !== null  => $ctrl->liberar((string)$id),
+                // El carrito_id es un UUID (no numérico): llega en $accion, no en $id.
+                // Antes solo se miraba $id y liberar daba siempre 405.
+                $metodo === 'DELETE' && ($accion !== null || $id !== null) => $ctrl->liberar((string)($accion ?? $id)),
                 default => json(405, ['error' => 'Método no permitido']),
             };
         })(),

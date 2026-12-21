@@ -7,6 +7,7 @@ require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/ReglasPrecioHelper.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
 require_once __DIR__ . '/../helpers/Numerador.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -102,6 +103,18 @@ class ComprasController {
             $item['iva_monto']            = (float)$item['iva_monto'];
             $item['subtotal']             = (float)$item['subtotal'];
         }
+        unset($item);
+        // Modo multi: depósito de cada línea, para que editar la compra lo conserve.
+        if (Sucursal::modoMulti() && self::itemsConDeposito($db)) {
+            $dq = $db->prepare("SELECT id, deposito_id FROM compra_items WHERE compra_id = ?");
+            $dq->execute([$id]);
+            $deps = array_column($dq->fetchAll(), 'deposito_id', 'id');
+            foreach ($compra['items'] as &$item) {
+                $d = $deps[$item['id']] ?? null;
+                $item['deposito_id'] = $d !== null ? (int)$d : null;
+            }
+            unset($item);
+        }
 
         $stmt = $db->prepare("SELECT tipo_pago, monto FROM compra_pagos WHERE compra_id = ? ORDER BY id");
         $stmt->execute([$id]);
@@ -128,6 +141,56 @@ class ComprasController {
     // cliente. `costo_unitario` queda tal cual lo tipeó el usuario (bruto,
     // sin descuento) — es el valor de auditoría/edición; el costo final con
     // descuento se calcula aparte en aplicarDescuentoGeneralACostos().
+    private static ?bool $itemsConDeposito = null;
+    /** ¿Existe compra_items.deposito_id? (migración 94; sin ella, todo sigue como antes) */
+    private static function itemsConDeposito(PDO $db): bool {
+        if (self::$itemsConDeposito === null) {
+            try {
+                self::$itemsConDeposito = (bool)$db->query("SHOW COLUMNS FROM compra_items LIKE 'deposito_id'")->fetch();
+            } catch (\Throwable $e) {
+                self::$itemsConDeposito = false;
+            }
+        }
+        return self::$itemsConDeposito;
+    }
+
+    /** Depósito de una línea: el suyo si existe y está activo; si no, el de la compra. */
+    private static function depositoDeLinea(PDO $db, array $item, int $porDefecto): int {
+        $d = $item['deposito_id'] ?? null;
+        if (!$d || $d === $porDefecto) return $porDefecto;
+        $dv = $db->prepare("SELECT 1 FROM depositos WHERE id = ? AND activo = 1");
+        $dv->execute([$d]);
+        return $dv->fetchColumn() ? (int)$d : $porDefecto;
+    }
+
+    /**
+     * Saca del stock lo que había sumado una compra: por producto, la
+     * cantidad de sus líneas, de los depósitos donde entró según
+     * movimientos_stock (una compra puede haberse repartido entre varios).
+     * Lo que no tenga movimiento (compras viejas) sale del primer depósito
+     * del producto o, sin ninguno, de $depDefault — igual que antes.
+     */
+    private static function revertirStockCompra(PDO $db, int $compraId, int $depDefault): void {
+        $mov = $db->prepare("SELECT producto_id, deposito_id, SUM(cantidad) AS c FROM movimientos_stock WHERE referencia_id = ? AND tipo = 'compra' GROUP BY producto_id, deposito_id ORDER BY MIN(id)");
+        $mov->execute([$compraId]);
+        $porProd = [];
+        foreach ($mov->fetchAll() as $m) $porProd[(int)$m['producto_id']][(int)$m['deposito_id']] = (float)$m['c'];
+
+        $it = $db->prepare("SELECT producto_id, SUM(cantidad) AS c FROM compra_items WHERE compra_id = ? GROUP BY producto_id");
+        $it->execute([$compraId]);
+        foreach ($it->fetchAll() as $row) {
+            $p     = (int)$row['producto_id'];
+            $resto = (float)$row['c'];
+            $deps  = $porProd[$p] ?? [];
+            foreach ($deps as $dep => $c) {
+                $r = min($c, $resto);
+                if ($r > 0) { Stock::mover($db, $p, $dep, -$r); $resto -= $r; }
+            }
+            if ($resto > 0.00001) Stock::mover($db, $p, $deps ? array_key_first($deps) : $depDefault, -$resto);
+        }
+        $db->prepare("DELETE FROM movimientos_stock WHERE tipo = 'compra' AND referencia_id = ?")->execute([$compraId]);
+    }
+
     private function procesarItems(array $items, PDO $db): array {
         $items_data = [];
         $subtotal   = 0.0;
@@ -180,6 +243,9 @@ class ComprasController {
                 'iva_porcentaje'       => $iva_porcentaje,
                 'iva_monto'            => $iva_item,
                 'iva_previo'           => (float)$producto['iva_porcentaje'],
+                // Depósito propio de la línea (reparto de una compra entre
+                // varios depósitos); null = el de la compra.
+                'deposito_id'          => isset($item['deposito_id']) && is_numeric($item['deposito_id']) ? (int)$item['deposito_id'] : null,
             ];
         }
 
@@ -366,17 +432,19 @@ class ComprasController {
                     $item['descuento_porcentaje'], $item['descuento_monto'],
                     $item['iva_porcentaje'], $item['iva_monto'],
                 ]);
+                // lastInsertId() primero: cualquier consulta posterior (SELECT
+                // incluido) lo vuelve a 0 en MariaDB.
+                $compraItemId = (int)$db->lastInsertId();
+                if (self::itemsConDeposito($db)) {
+                    $db->prepare("UPDATE compra_items SET deposito_id = ? WHERE id = ?")
+                       ->execute([self::depositoDeLinea($db, $item, $deposito_id), $compraItemId]);
+                }
 
                 if ($actualiza_stock) {
-                    $db->prepare("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?")
-                       ->execute([$item['cantidad'], $item['producto_id']]);
-                    $db->prepare("
-                        INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual)
-                        VALUES (?, ?, ?)
-                        ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)
-                    ")->execute([$item['producto_id'], $deposito_id, $item['cantidad']]);
+                    $depLinea = self::depositoDeLinea($db, $item, $deposito_id);
+                    Stock::mover($db, $item['producto_id'], $depLinea, $item['cantidad']);
                     $db->prepare("INSERT INTO movimientos_stock (producto_id, deposito_id, tipo, cantidad, referencia_id, fecha) VALUES (?, ?, 'compra', ?, ?, NOW())")
-                       ->execute([$item['producto_id'], $deposito_id, $item['cantidad'], $compra_id]);
+                       ->execute([$item['producto_id'], $depLinea, $item['cantidad'], $compra_id]);
                 }
 
                 if ($actualiza_costos) {
@@ -664,22 +732,7 @@ class ComprasController {
             // 1. Revertir stock viejo — solo si la compra ORIGINAL efectivamente
             // había tocado stock (si actualiza_stock era false, nunca se aplicó
             // nada acá, así que tampoco hay nada que revertir).
-            $stmt = $db->prepare("SELECT producto_id, cantidad FROM compra_items WHERE compra_id = ?");
-            $stmt->execute([$id]);
-            $old_actualiza_stock = (bool)$old['actualiza_stock'];
-            foreach ($stmt->fetchAll() as $oi) {
-                if (!$old_actualiza_stock) continue;
-                $msRow = $db->prepare("SELECT deposito_id FROM movimientos_stock WHERE referencia_id = ? AND producto_id = ? AND tipo = 'compra' LIMIT 1");
-                $msRow->execute([$id, (int)$oi['producto_id']]);
-                $depId = (int)(($msRow->fetch()['deposito_id'] ?? 1));
-
-                $db->prepare("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?")
-                   ->execute([$oi['cantidad'], $oi['producto_id']]);
-                $db->prepare("INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)")
-                   ->execute([(int)$oi['producto_id'], $depId, -(float)$oi['cantidad']]);
-                $db->prepare("DELETE FROM movimientos_stock WHERE tipo = 'compra' AND referencia_id = ? AND producto_id = ?")
-                   ->execute([$id, $oi['producto_id']]);
-            }
+            if ((bool)$old['actualiza_stock']) self::revertirStockCompra($db, $id, 1);
 
             // 2. Revertir CC vieja
             $old_cc = 0.0;
@@ -738,14 +791,19 @@ class ComprasController {
                     $item['descuento_porcentaje'], $item['descuento_monto'],
                     $item['iva_porcentaje'], $item['iva_monto'],
                 ]);
+                // lastInsertId() primero: cualquier consulta posterior (SELECT
+                // incluido) lo vuelve a 0 en MariaDB.
+                $compraItemId = (int)$db->lastInsertId();
+                if (self::itemsConDeposito($db)) {
+                    $db->prepare("UPDATE compra_items SET deposito_id = ? WHERE id = ?")
+                       ->execute([self::depositoDeLinea($db, $item, $deposito_id_edit), $compraItemId]);
+                }
 
                 if ($actualiza_stock) {
-                    $db->prepare("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?")
-                       ->execute([$item['cantidad'], $item['producto_id']]);
-                    $db->prepare("INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)")
-                       ->execute([$item['producto_id'], $deposito_id_edit, $item['cantidad']]);
+                    $depLinea = self::depositoDeLinea($db, $item, $deposito_id_edit);
+                    Stock::mover($db, $item['producto_id'], $depLinea, $item['cantidad']);
                     $db->prepare("INSERT INTO movimientos_stock (producto_id, deposito_id, tipo, cantidad, referencia_id, fecha) VALUES (?, ?, 'compra', ?, ?, NOW())")
-                       ->execute([$item['producto_id'], $deposito_id_edit, $item['cantidad'], $id]);
+                       ->execute([$item['producto_id'], $depLinea, $item['cantidad'], $id]);
                 }
 
                 if ($actualiza_costos) {
@@ -824,20 +882,7 @@ class ComprasController {
         try {
             $db->beginTransaction();
 
-            $stmt = $db->prepare("SELECT producto_id, cantidad FROM compra_items WHERE compra_id = ?");
-            $stmt->execute([$id]);
-            foreach ($stmt->fetchAll() as $item) {
-                $msRow = $db->prepare("SELECT deposito_id FROM movimientos_stock WHERE referencia_id = ? AND producto_id = ? AND tipo = 'compra' LIMIT 1");
-                $msRow->execute([$id, (int)$item['producto_id']]);
-                $depId = (int)(($msRow->fetch()['deposito_id'] ?? 1));
-
-                $db->prepare("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?")
-                   ->execute([$item['cantidad'], $item['producto_id']]);
-                $db->prepare("INSERT INTO stock_depositos (producto_id, deposito_id, stock_actual) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stock_actual = stock_actual + VALUES(stock_actual)")
-                   ->execute([(int)$item['producto_id'], $depId, -(float)$item['cantidad']]);
-                $db->prepare("DELETE FROM movimientos_stock WHERE tipo = 'compra' AND referencia_id = ? AND producto_id = ?")
-                   ->execute([$id, $item['producto_id']]);
-            }
+            self::revertirStockCompra($db, $id, 1);
 
             if ($old_cc > 0) {
                 $db->prepare("DELETE FROM cuenta_corriente_movimientos WHERE referencia_id = ? AND entidad_tipo = 'proveedor' AND tipo = 'cargo'")

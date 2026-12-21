@@ -2,15 +2,32 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class CajasController {
 
     public function listar(): void {
         $stmt = DB::get()->query("SELECT id, nombre, tipo, activo, orden, sucursal_id FROM cajas ORDER BY orden, nombre");
         $items = $stmt->fetchAll();
+        // Modo multi: depósito desde el que vende cada caja (el asignado, o
+        // null = el principal de su sucursal) y el que efectivamente usa.
+        $multi = Sucursal::modoMulti();
+        $deps  = [];
+        if ($multi) {
+            try {
+                $deps = DB::get()->query("SELECT id, deposito_id FROM cajas")->fetchAll(PDO::FETCH_KEY_PAIR);
+            } catch (\Throwable $e) {
+                $deps = []; // migración 92 sin aplicar
+            }
+        }
         foreach ($items as &$c) {
             $c['activo']      = (bool)$c['activo'];
             $c['sucursal_id'] = $c['sucursal_id'] !== null ? (int)$c['sucursal_id'] : null;
+            if ($multi) {
+                $asignado = $deps[$c['id']] ?? null;
+                $c['deposito_id']         = $asignado !== null ? (int)$asignado : null;
+                $c['deposito_efectivo_id'] = Stock::depositoDeCaja((int)$c['id'], (int)($c['sucursal_id'] ?? 1));
+            }
         }
         unset($c);
         json(200, $items);
@@ -67,6 +84,21 @@ class CajasController {
 
         $db->prepare("UPDATE cajas SET nombre = ?, tipo = COALESCE(?, tipo), activo = COALESCE(?, activo) WHERE id = ?")
            ->execute([$nombre, $tipo, $activo, $id]);
+
+        // Modo multi: depósito asignado (null/'' = el principal de su sucursal).
+        // Tiene que ser de la sucursal de la caja o central.
+        if (Sucursal::modoMulti() && array_key_exists('deposito_id', $body)) {
+            $dep = $body['deposito_id'];
+            if ($dep === null || $dep === '') {
+                $dep = null;
+            } else {
+                if (!is_numeric($dep) || !Stock::depositoValido((int)$dep, Sucursal::deCaja($id))) {
+                    json(400, ['error' => 'Ese depósito no es de la sucursal de esta caja']);
+                }
+                $dep = (int)$dep;
+            }
+            $db->prepare("UPDATE cajas SET deposito_id = ? WHERE id = ?")->execute([$dep, $id]);
+        }
 
         json(200, ['ok' => true]);
     }

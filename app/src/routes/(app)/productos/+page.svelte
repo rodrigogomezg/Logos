@@ -2,7 +2,8 @@
 	import { api } from '$lib/api';
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
-	import { puede } from '$lib/session';
+	import { puede, leerSesion } from '$lib/session';
+	import { tieneMultiSucursal, sucursalActivaId } from '$lib/operativa';
 	import { abrirPdf } from '$lib/pdf';
 	import { abrirContacto } from '$lib/contact-modal';
 	import { combobox } from './combo-action';
@@ -354,6 +355,7 @@
 			categoria: nuevoForm.categoria.trim() || null,
 			subcategoria: nuevoForm.subcategoria.trim() || null,
 			stock_inicial: nuevoForm.stockInicial !== '' ? parseFloat(nuevoForm.stockInicial) : null,
+			...(multiSuc && nuevoDepositoId ? { deposito_id: Number(nuevoDepositoId) } : {}),
 			stock_minimo: nuevoForm.stockMin !== '' ? parseFloat(nuevoForm.stockMin) : null,
 			iva_porcentaje: parseFloat(nuevoForm.iva),
 			unidad_medida: nuevoForm.unidad.trim() || null,
@@ -762,6 +764,12 @@
 
 	function iniciarEditarStock(p: StockItem) {
 		if (editandoId === p.id) return;
+		// Modo multi sin depósito elegido: el total es una suma, no se edita
+		// directo — se abre el desglose por depósito.
+		if (multiSuc && !filDeposito) {
+			abrirDepositos(p.id, p.nombre);
+			return;
+		}
 		editandoId = p.id;
 		editandoValor = String(filDeposito ? p.stock_deposito : p.stock_actual);
 		editandoOriginal = filDeposito ? (p.stock_deposito ?? 0) : p.stock_actual;
@@ -786,12 +794,12 @@
 		}
 		editandoGuardando = true;
 		try {
-			const r = await api('/stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ producto_id: id, tipo: 'ajuste', cantidad: nuevo }) });
+			const r = await api('/stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ producto_id: id, tipo: 'ajuste', cantidad: nuevo, ...(filDeposito ? { deposito_id: Number(filDeposito) } : {}) }) });
 			const d = await r.json();
 			if (!r.ok) throw new Error(d.error ?? 'Error al ajustar');
 			const idx = itemsStock.findIndex((p) => p.id === id);
 			if (idx !== -1) {
-				if (filDeposito) itemsStock[idx] = { ...itemsStock[idx], stock_deposito: nuevo };
+				if (filDeposito) itemsStock[idx] = { ...itemsStock[idx], stock_deposito: nuevo, stock_total: d.stock_actual };
 				else itemsStock[idx] = { ...itemsStock[idx], stock_actual: nuevo };
 			}
 			const nombre = itemsStock[idx]?.nombre ?? '';
@@ -815,7 +823,70 @@
 	let histCargando = $state(true);
 	let histFilas = $state<HistorialMov[]>([]);
 	let histError = $state('');
-	const TIPO_LABEL: Record<string, string> = { entrada: 'Entrada', salida: 'Salida', ajuste: 'Ajuste', compra: 'Compra', venta: 'Venta' };
+	const TIPO_LABEL: Record<string, string> = { entrada: 'Entrada', salida: 'Salida', ajuste: 'Ajuste', compra: 'Compra', venta: 'Venta', transferencia: 'Transferencia', devolucion: 'Devolución', anulacion: 'Anulación', recuperacion: 'Recuperación' };
+
+	// ── Modo multisucursal: stock por depósito y transferencias ──
+	const multiSuc = tieneMultiSucursal(leerSesion());
+	type DepStock = { deposito_id: number; deposito: string; sucursal: string; sucursal_id: number; es_central: boolean; stock: number };
+	let depsAbierto = $state(false);
+	let depsProductoId = $state(0);
+	let depsNombre = $state('');
+	let depsFilas = $state<DepStock[]>([]);
+	let depsCargando = $state(false);
+	let trOrigen = $state('');
+	let trDestino = $state('');
+	let trCantidad = $state('');
+	let trGuardando = $state(false);
+	let nuevoDepositoId = $state('');
+	const depositosSucursal = $derived(
+		(depositos as { id: number; nombre: string; sucursal_id?: number; es_central?: boolean }[]).filter((d) => d.sucursal_id === sucursalActivaId() || d.es_central)
+	);
+
+	async function cargarDepsProducto() {
+		depsCargando = true;
+		try {
+			const r = await api(`/stock/depositos?producto_id=${depsProductoId}`);
+			const d = await r.json();
+			depsFilas = Array.isArray(d) ? d : [];
+		} finally {
+			depsCargando = false;
+		}
+	}
+	async function abrirDepositos(id: number, nombre: string) {
+		depsProductoId = id;
+		depsNombre = nombre;
+		depsFilas = [];
+		trOrigen = '';
+		trDestino = '';
+		trCantidad = '';
+		depsAbierto = true;
+		await cargarDepsProducto();
+	}
+	async function transferir() {
+		const cant = parseFloat(String(trCantidad));
+		if (!trOrigen || !trDestino || !(cant > 0)) {
+			toast_('Elegí origen, destino y una cantidad', 'err');
+			return;
+		}
+		if (trOrigen === trDestino) {
+			toast_('El origen y el destino son el mismo depósito', 'err');
+			return;
+		}
+		trGuardando = true;
+		try {
+			const r = await api('/stock/transferencia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ producto_id: depsProductoId, origen_id: Number(trOrigen), destino_id: Number(trDestino), cantidad: cant }) });
+			const d = await r.json();
+			if (!r.ok) throw new Error(d.error ?? 'No se pudo transferir');
+			toast_(`Transferido: ${fmtN(cant)} unidades`, 'ok');
+			trCantidad = '';
+			await cargarDepsProducto();
+			cargarStock();
+		} catch (e) {
+			toast_(e instanceof Error ? e.message : 'No se pudo transferir', 'err');
+		} finally {
+			trGuardando = false;
+		}
+	}
 	const TIPO_CLASS: Record<string, string> = { entrada: 'tipo-entrada', salida: 'tipo-salida', ajuste: 'tipo-ajuste', compra: 'tipo-compra', venta: 'tipo-venta' };
 
 	async function abrirHistorial(id: number, nombre: string, stockActual: number, minimo: number) {
@@ -1223,6 +1294,9 @@
 								{:else}
 									<td class="col-stock" style={esAdmin ? undefined : 'cursor:default'} title={esAdmin ? (filDeposito ? `Stock en este depósito / Total: ${fmtN(p.stock_total)}` : 'Click para editar') : undefined} onclick={(e) => { e.stopPropagation(); if (esAdmin) iniciarEditarStock(p); }}>
 										<span class={sc}>{fmtN(stockVal)}</span>
+										{#if multiSuc && !esAdmin}
+											<button class="btn-deps" title="Ver stock por depósito" onclick={(e) => { e.stopPropagation(); abrirDepositos(p.id, p.nombre); }}>⋯</button>
+										{/if}
 										{#if filDeposito && p.stock_total !== undefined && p.stock_total !== p.stock_deposito}
 											<small style="color:var(--neo-text-3);font-size:10px;margin-left:4px">/{fmtN(p.stock_total)}</small>
 										{/if}
@@ -1560,6 +1634,15 @@
 						<label class="form-label" for="n-stock-inicial">Stock inicial</label>
 						<input id="n-stock-inicial" class="form-input" type="number" min="0" step="0.001" placeholder="0" bind:value={nuevoForm.stockInicial} />
 					</div>
+					{#if multiSuc && depositosSucursal.length > 1}
+						<div class="form-group">
+							<label class="form-label" for="n-stock-dep">Depósito del stock inicial</label>
+							<select id="n-stock-dep" class="form-input" bind:value={nuevoDepositoId}>
+								<option value="">Principal de la sucursal</option>
+								{#each depositosSucursal as d (d.id)}<option value={String(d.id)}>{d.nombre}{d.es_central ? ' (central)' : ''}</option>{/each}
+							</select>
+						</div>
+					{/if}
 					<div class="form-group">
 						<label class="form-label" for="n-stock-min">Stock mínimo</label>
 						<input id="n-stock-min" class="form-input" type="number" min="0" step="0.001" placeholder="0" bind:value={nuevoForm.stockMin} />
@@ -1723,6 +1806,55 @@
 							{/each}
 						</tbody>
 					</table>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if depsAbierto}
+	<div class="h-overlay abierto" role="presentation" onclick={(e) => e.target === e.currentTarget && (depsAbierto = false)}>
+		<div class="modal-hist" role="dialog" aria-modal="true" style="width:560px">
+			<div class="hist-header">
+				<div class="hist-header-info">
+					<div class="hist-nombre">{depsNombre}</div>
+					<div class="hist-meta">Stock por depósito · Total: {fmtN(depsFilas.reduce((a, f) => a + f.stock, 0))}</div>
+				</div>
+				<button class="hist-cerrar" aria-label="Cerrar" onclick={() => (depsAbierto = false)}>×</button>
+			</div>
+			<div class="hist-body">
+				{#if depsCargando && !depsFilas.length}
+					<div class="estado-vacio">Cargando…</div>
+				{:else}
+					<table class="hist-tabla">
+						<thead><tr><th>Sucursal</th><th>Depósito</th><th class="r">Stock</th></tr></thead>
+						<tbody>
+							{#each depsFilas as f (f.deposito_id)}
+								<tr>
+									<td>{f.es_central ? 'Todas (central)' : f.sucursal}</td>
+									<td>{f.deposito}</td>
+									<td class="r {f.stock > 0 ? 'cant-pos' : f.stock < 0 ? 'cant-neg' : ''}">{fmtN(f.stock)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					{#if esAdmin || puede('productos_editar')}
+						<div class="tr-form">
+							<div class="tr-titulo">Transferir entre depósitos</div>
+							<div class="tr-fila">
+								<select class="form-input" bind:value={trOrigen} aria-label="Depósito de origen">
+									<option value="">Desde…</option>
+									{#each depsFilas as f (f.deposito_id)}<option value={String(f.deposito_id)}>{f.deposito} ({fmtN(f.stock)})</option>{/each}
+								</select>
+								<select class="form-input" bind:value={trDestino} aria-label="Depósito de destino">
+									<option value="">Hacia…</option>
+									{#each depsFilas as f (f.deposito_id)}<option value={String(f.deposito_id)}>{f.deposito}{f.es_central ? '' : ` · ${f.sucursal}`}</option>{/each}
+								</select>
+								<input class="form-input" type="number" min="0" step="0.001" placeholder="Cant." style="max-width:90px" bind:value={trCantidad} />
+								<button class="btn btn-primary btn-sm" disabled={trGuardando} onclick={transferir}>{trGuardando ? '…' : 'Transferir'}</button>
+							</div>
+						</div>
+					{/if}
 				{/if}
 			</div>
 		</div>
@@ -2076,6 +2208,11 @@
 	}
 	:global(.h-overlay.abierto) { display: flex; }
 	.modal-hist { width: 500px; max-height: 85vh; }
+	.tr-form { padding: 12px 14px; border-top: 1px solid var(--borde); }
+	.tr-titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--neo-text-3); margin-bottom: 8px; }
+	.tr-fila { display: flex; gap: 6px; align-items: center; }
+	.tr-fila select { flex: 1; min-width: 0; }
+	.btn-deps { margin-left: 4px; border: none; background: none; cursor: pointer; color: var(--neo-text-3); font-size: 13px; padding: 0 2px; }
 	.hist-header-info { flex: 1; min-width: 0; }
 	.hist-nombre { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--neo-text-3); }
 	.hist-meta { font-size: 11px; color: var(--neo-text-3); margin-top: 3px; }

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
 require_once __DIR__ . '/../helpers/Numerador.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class CuentaCorrienteController {
 
@@ -404,9 +405,12 @@ class CuentaCorrienteController {
                     // Revertir stock de la venta y borrar sus rastros
                     $stmt = $db->prepare("SELECT producto_id, cantidad FROM venta_items WHERE venta_id = ?");
                     $stmt->execute([$refId]);
+                    // Al depósito del que salió (queda en movimientos_stock): así
+                    // la suma por depósito sigue igual al total.
+                    $depDef = Sucursal::depositoPrincipal(Sucursal::deVenta($refId));
                     foreach ($stmt->fetchAll() as $it) {
-                        $db->prepare("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?")
-                           ->execute([(float)$it['cantidad'], (int)$it['producto_id']]);
+                        $dep = Stock::depositoDeMovimiento($db, $refId, (int)$it['producto_id'], 'venta', $depDef);
+                        Stock::mover($db, (int)$it['producto_id'], $dep, (float)$it['cantidad']);
                     }
                     $db->prepare("DELETE FROM movimientos_stock WHERE referencia_id = ? AND tipo = 'venta'")->execute([$refId]);
                     $db->prepare("DELETE FROM venta_pagos WHERE venta_id = ?")->execute([$refId]);
@@ -415,9 +419,10 @@ class CuentaCorrienteController {
                     // Revertir stock de la compra (la compra lo había sumado)
                     $stmt = $db->prepare("SELECT producto_id, cantidad FROM compra_items WHERE compra_id = ?");
                     $stmt->execute([$refId]);
+                    $depDef = Sucursal::depositoPrincipal(Sucursal::activa());
                     foreach ($stmt->fetchAll() as $it) {
-                        $db->prepare("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?")
-                           ->execute([(float)$it['cantidad'], (int)$it['producto_id']]);
+                        $dep = Stock::depositoDeMovimiento($db, $refId, (int)$it['producto_id'], 'compra', $depDef);
+                        Stock::mover($db, (int)$it['producto_id'], $dep, -(float)$it['cantidad']);
                     }
                     $db->prepare("DELETE FROM movimientos_stock WHERE referencia_id = ? AND tipo = 'compra'")->execute([$refId]);
                     $db->prepare("DELETE FROM compra_items WHERE compra_id = ?")->execute([$refId]);

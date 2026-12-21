@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Auth.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
+require_once __DIR__ . '/../helpers/Stock.php';
 
 class DevolucionesController {
 
@@ -83,6 +84,14 @@ class DevolucionesController {
 
         $cliente_id = (int)$venta['cliente_id'];
         $deposito_id = (int)($venta['deposito_id'] ?? 1);
+        // Modo multi: la mercadería vuelve a la sucursal donde se devuelve
+        // (la activa), no necesariamente a la que la vendió: al depósito
+        // elegido si es de esa sucursal o central, si no a su principal.
+        if (Sucursal::modoMulti()) {
+            $sucDev = Sucursal::activa();
+            $pedido = isset($body['deposito_id']) && is_numeric($body['deposito_id']) ? (int)$body['deposito_id'] : null;
+            $deposito_id = $pedido && Stock::depositoValido($pedido, $sucDev) ? $pedido : Sucursal::depositoPrincipal($sucDev);
+        }
 
         // Validar ítems contra los ítems de la venta original
         $stmtOrig = $db->prepare("

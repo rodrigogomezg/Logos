@@ -9,8 +9,8 @@
 
 	type Vista = 'negocio' | 'contables' | 'avanzado';
 	type Config = Record<string, unknown>;
-	type Caja = { id: number; nombre: string; tipo: 'venta' | 'compra'; activo: boolean | number };
-	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean };
+	type Caja = { id: number; nombre: string; tipo: 'venta' | 'compra'; activo: boolean | number; sucursal_id?: number | null; deposito_id?: number | null };
+	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean; ventas_sin_stock?: boolean | null };
 	type Deposito = { id: number; nombre: string; descripcion: string | null; es_principal: boolean | number; es_central?: boolean; sucursal_id?: number; activo: boolean | number };
 	type Usuario = { id: number; nombre: string; rol: 'admin' | 'user'; activo: boolean | number; sucursal_ids: number[] | null; permisos: Record<string, boolean> | null };
 	type PosnetTerminal = { nombre: string };
@@ -461,18 +461,30 @@
 	let cajaNuevoTipo = $state<'venta' | 'compra'>('venta');
 	const hayCajaVentaActiva = $derived(cajas.some((c) => c.tipo === 'venta' && !!c.activo));
 
+	// Modo multi: depósitos de toda la empresa, para elegir desde cuál vende cada caja.
+	let depositosTodos = $state<{ id: number; nombre: string; sucursal_id: number; es_central?: boolean }[]>([]);
+	const depositosDeCaja = (c: Caja) => depositosTodos.filter((d) => d.sucursal_id === c.sucursal_id || d.es_central);
 	async function cargarCajas() {
 		const res = await api('/cajas');
 		cajas = await res.json();
+		if (modoMulti) {
+			try {
+				const r = await api('/sucursales/depositos');
+				depositosTodos = r.ok ? await r.json() : [];
+			} catch {
+				depositosTodos = [];
+			}
+		}
 	}
 	async function guardarCaja(c: Caja) {
 		if (!c.nombre.trim()) {
 			toast_('El nombre es requerido', 'err');
 			return;
 		}
-		const res = await api(`/cajas/${c.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: c.nombre.trim(), tipo: c.tipo, activo: !!c.activo }) });
+		const res = await api(`/cajas/${c.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: c.nombre.trim(), tipo: c.tipo, activo: !!c.activo, ...(modoMulti ? { deposito_id: c.deposito_id ?? null } : {}) }) });
 		if (!res.ok) {
-			toast_('Error al guardar la caja', 'err');
+			const d = await res.json().catch(() => ({}));
+			toast_(d.error ?? 'Error al guardar la caja', 'err');
 			return;
 		}
 		toast_('Caja guardada', 'ok');
@@ -749,7 +761,7 @@
 	}
 	let sucursales = $state<Sucursal[]>([]);
 	let sucActivaId = $state<number | null>(null);
-	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', iibb: '', website: '', punto_venta: '', pv_propio: false, activo: true });
+	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', iibb: '', website: '', punto_venta: '', pv_propio: false, ventas_sin_stock: '' as '' | '1' | '0', activo: true });
 	let depositos = $state<Deposito[]>([]);
 	let depositosCargando = $state(false);
 
@@ -764,6 +776,7 @@
 			website: s?.website || '',
 			punto_venta: s?.punto_venta != null ? String(s.punto_venta) : '',
 			pv_propio: !!s?.pv_propio,
+			ventas_sin_stock: (s?.ventas_sin_stock == null ? '' : s.ventas_sin_stock ? '1' : '0') as '' | '1' | '0',
 			activo: s === null || !!s.activo
 		};
 	}
@@ -840,6 +853,7 @@
 			body.iibb = sucForm.iibb.trim() || null;
 			body.website = sucForm.website.trim() || null;
 			body.pv_propio = sucForm.pv_propio;
+			body.ventas_sin_stock = sucForm.ventas_sin_stock === '' ? null : sucForm.ventas_sin_stock === '1';
 			if (sucForm.pv_propio && !String(sucForm.punto_venta).trim()) {
 				toast_('Cargá el punto de venta propio de la sucursal, o elegí usar el de la empresa', 'err');
 				return;
@@ -1436,6 +1450,14 @@
 											<option value="propio">Propio de esta sucursal</option>
 										</select>
 									</div>
+									<div class="form-group">
+										<label for="suc-f-vss">Vender sin stock</label>
+										<select id="suc-f-vss" class="form-input" bind:value={sucForm.ventas_sin_stock}>
+											<option value="">Como la empresa</option>
+											<option value="1">Permitir en esta sucursal</option>
+											<option value="0">No permitir en esta sucursal</option>
+										</select>
+									</div>
 									{#if sucForm.pv_propio}
 										<div class="form-group"><label for="suc-f-pto">Número de punto de venta *</label><input id="suc-f-pto" type="number" min="1" class="form-input" placeholder="Ej: 2" bind:value={sucForm.punto_venta} /></div>
 									{/if}
@@ -1503,10 +1525,10 @@
 							{/if}
 							<div class="table-wrap">
 								<table class="cajas">
-									<thead><tr><th>Nombre</th><th style="width:130px">Tipo</th><th style="width:90px">Activa</th><th style="width:110px"></th></tr></thead>
+									<thead><tr><th>Nombre</th><th style="width:130px">Tipo</th>{#if modoMulti}<th style="width:190px" title="Depósito del que sale la mercadería de lo que vende esta caja">Vende desde</th>{/if}<th style="width:90px">Activa</th><th style="width:110px"></th></tr></thead>
 									<tbody>
 										{#if !cajas.length}
-											<tr><td colspan="4" style="color:var(--gris3)">Sin cajas todavía.</td></tr>
+											<tr><td colspan={modoMulti ? 5 : 4} style="color:var(--gris3)">Sin cajas todavía.</td></tr>
 										{:else}
 											{#each cajas as c (c.id)}
 												<tr>
@@ -1517,6 +1539,14 @@
 															<option value="compra">Compra</option>
 														</select>
 													</td>
+													{#if modoMulti}
+														<td>
+															<select class="form-select" value={c.deposito_id ?? ''} onchange={(e) => { const v = (e.target as HTMLSelectElement).value; c.deposito_id = v ? Number(v) : null; }}>
+																<option value="">Principal de su sucursal</option>
+																{#each depositosDeCaja(c) as d (d.id)}<option value={d.id}>{d.nombre}{d.es_central ? ' (central)' : ''}</option>{/each}
+															</select>
+														</td>
+													{/if}
 													<td><label class="check-label"><input type="checkbox" checked={!!c.activo} onchange={(e) => (c.activo = (e.target as HTMLInputElement).checked)} /></label></td>
 													<td class="btn-cell">
 														<button class="btn-mini" onclick={() => guardarCaja(c)}>Guardar</button>

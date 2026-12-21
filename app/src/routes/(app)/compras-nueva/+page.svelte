@@ -3,17 +3,17 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { leerSesion } from '$lib/session';
-	import { cajaOperativaId } from '$lib/operativa';
+	import { cajaOperativaId, tieneMultiSucursal } from '$lib/operativa';
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
 	import { setTourSteps, type TourStep } from '$lib/tour';
 
 	type Proveedor = { id: number; nombre: string; cuit?: string | null; condicion_iva?: string | null };
 	type ProductoBusq = { id: number; nombre: string; codigo: string; proveedor?: string | null; costo_actual?: number | string; iva_porcentaje?: number | string };
-	type Item = { producto_id: number; nombre: string; codigo: string; cantidad: number; costo_unitario: number; iva_porcentaje: number; desc_porcentaje: number; desc_monto: number };
+	type Item = { producto_id: number; nombre: string; codigo: string; cantidad: number; costo_unitario: number; iva_porcentaje: number; desc_porcentaje: number; desc_monto: number; deposito_id?: number | null };
 	type PagoMixto = { tipo: string; monto: number };
 	type Caja = { id: number; nombre: string; tipo: string; sucursal_id: number | null };
-	type Deposito = { id: number; nombre: string; activo: boolean | number; es_principal: boolean | number };
+	type Deposito = { id: number; nombre: string; activo: boolean | number; es_principal: boolean | number; es_central?: boolean };
 
 	function fmt(n: number | null | undefined) {
 		return '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -400,6 +400,21 @@
 	let depositos = $state<Deposito[]>([]);
 	let p3DepositoId = $state('');
 	let mostrarDepositoSelector = $state(false);
+	// Modo multi: repartir la compra entre depósitos, línea por línea.
+	const multiSuc = tieneMultiSucursal(leerSesion());
+	let repartirDepositos = $state(false);
+	function dividirLinea(idx: number) {
+		const it = items[idx];
+		if (it.cantidad <= 1) {
+			toast_('Para dividir una línea tiene que tener más de 1 unidad', 'err');
+			return;
+		}
+		const otro = depositos.find((d) => d.id !== (it.deposito_id ?? parseInt(p3DepositoId)));
+		const nueva: Item = { ...it, cantidad: 1, desc_monto: 0, desc_porcentaje: it.desc_porcentaje, deposito_id: otro?.id ?? null };
+		items = [...items.slice(0, idx + 1), nueva, ...items.slice(idx + 1)];
+		onItemCantidad(idx, String(it.cantidad - 1));
+		reaplicarDescPct(idx + 1);
+	}
 	let confirmandoCompra = $state(false);
 
 	function setPagoModo(m: 'simple' | 'mixto') {
@@ -516,7 +531,8 @@
 				costo_unitario: i.costo_unitario,
 				iva_porcentaje: i.iva_porcentaje,
 				descuento_porcentaje: i.desc_porcentaje || 0,
-				descuento_monto: i.desc_monto || 0
+				descuento_monto: i.desc_monto || 0,
+				...(repartirDepositos ? { deposito_id: i.deposito_id ?? (parseInt(p3DepositoId) || null) } : {})
 			})),
 			percepcion_iibb_porcentaje: parseFloat(p2Percepcion) || null,
 			descuento_general_porcentaje: parseFloat(p2DescGenPct) || null,
@@ -586,8 +602,12 @@
 				costo_unitario: parseFloat(it.costo_unitario),
 				iva_porcentaje: parseFloat(it.iva_porcentaje),
 				desc_porcentaje: parseFloat(it.descuento_porcentaje) || 0,
-				desc_monto: parseFloat(it.descuento_monto) || 0
+				desc_monto: parseFloat(it.descuento_monto) || 0,
+				deposito_id: (it as { deposito_id?: number | null }).deposito_id ?? null
 			}));
+			// Compra repartida entre depósitos: volver a mostrar el reparto.
+			const depsCompra = new Set(items.map((i) => i.deposito_id).filter((d) => d != null));
+			if (depsCompra.size > 1) repartirDepositos = true;
 			p2Percepcion = data.percepcion_iibb_porcentaje || '';
 			p2DescGenPct = data.descuento_general_porcentaje || '';
 			p2DescGenMonto = data.descuento_general_monto > 0 ? String(data.descuento_general_monto) : '';
@@ -1070,11 +1090,36 @@
 								<label class="form-label" for="p3-deposito">Depósito destino</label>
 								<select id="p3-deposito" class="form-input" bind:value={p3DepositoId}>
 									{#each depositos as d (d.id)}
-										<option value={d.id}>{d.nombre}</option>
+										<option value={String(d.id)}>{d.nombre}</option>
 									{/each}
 								</select>
 								<span class="form-hint">El stock de esta compra ingresa a este depósito.</span>
 							</div>
+							{#if multiSuc}
+								<label class="check-row" style="margin-top:10px">
+									<input type="checkbox" bind:checked={repartirDepositos} />
+									Repartir entre depósitos (elegir el depósito de cada línea)
+								</label>
+								{#if repartirDepositos}
+									<table class="reparto">
+										<thead><tr><th>Producto</th><th style="width:90px">Cant.</th><th style="width:200px">Depósito</th><th style="width:90px"></th></tr></thead>
+										<tbody>
+											{#each items as it, idx (idx)}
+												<tr>
+													<td>{it.nombre}</td>
+													<td><input type="number" min="0.001" step="any" class="form-input" value={it.cantidad} oninput={(e) => onItemCantidad(idx, (e.target as HTMLInputElement).value)} /></td>
+													<td>
+														<select class="form-input" value={it.deposito_id ?? parseInt(p3DepositoId)} onchange={(e) => (items[idx].deposito_id = Number((e.target as HTMLSelectElement).value))}>
+															{#each depositos as d (d.id)}<option value={d.id}>{d.nombre}{d.es_central ? ' (central)' : ''}</option>{/each}
+														</select>
+													</td>
+													<td><button class="btn-sec" style="padding:4px 8px;font-size:12px" title="Partir esta línea para mandar parte a otro depósito" onclick={() => dividirLinea(idx)}>Dividir</button></td>
+												</tr>
+											{/each}
+										</tbody>
+									</table>
+								{/if}
+							{/if}
 						{/if}
 					</div>
 				{/if}
@@ -1185,6 +1230,24 @@
 		letter-spacing: 0.5px;
 		color: var(--neo-text-3);
 		margin-bottom: 12px;
+	}
+	.reparto {
+		width: 100%;
+		max-width: 640px;
+		margin-top: 8px;
+		border-collapse: collapse;
+		font-size: 13px;
+	}
+	.reparto th {
+		text-align: left;
+		font-size: 11px;
+		text-transform: uppercase;
+		color: var(--gris3);
+		padding: 4px 6px;
+	}
+	.reparto td {
+		padding: 4px 6px;
+		border-top: 1px solid var(--neo-border, #e5e5e5);
 	}
 	.check-row {
 		display: flex;
