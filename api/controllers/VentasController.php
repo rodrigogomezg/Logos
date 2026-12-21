@@ -30,7 +30,7 @@ class VentasController {
         $db = DB::get();
         $stmt = $db->prepare("
             SELECT v.id, v.fecha, v.total, v.tipo_comprobante, v.cae, v.envio_precio,
-                   v.numero_afip_pendiente,
+                   v.numero_afip_pendiente, v.sucursal_id,
                    v.cbte_asoc_tipo, v.cbte_asoc_pto_vta, v.cbte_asoc_nro,
                    c.cuit AS cliente_cuit, c.condicion_iva AS cliente_condicion_iva
             FROM ventas v
@@ -44,6 +44,14 @@ class VentasController {
             return 'Este comprobante no es electrónico.';
         }
         if (!empty($venta['cae'])) return null; // ya autorizada
+
+        // Multisucursal: una sucursal con su propio token del Hub que no se
+        // pudo verificar en 15 días (o fue dada de baja allá) no factura.
+        if (Sucursal::modoMulti()) {
+            require_once __DIR__ . '/LicenciaController.php';
+            $restr = LicenciaController::restriccionSucursal((int)$venta['sucursal_id']);
+            if ($restr !== null) return $restr;
+        }
 
         // Desglose de IVA por ítem: el comprobante debe declarar cada alícuota
         // presente en la venta (21 / 10.5 / 0), no una única alícuota global.
@@ -116,11 +124,16 @@ class VentasController {
 
         $db = DB::get();
         $tipos = implode(',', array_fill(0, count(self::TIPOS_ELECTRONICOS), '?'));
+        // Multisucursal: las ventas de una sucursal sin licencia verificada
+        // quedan afuera (sin gastar intentos ni lugar en el lote) hasta que
+        // se resuelva; después se procesan solas.
+        $restringidas = Sucursal::modoMulti() ? LicenciaController::sucursalesRestringidas() : [];
+        $sinSuc = $restringidas ? ' AND sucursal_id NOT IN (' . implode(',', array_map('intval', $restringidas)) . ')' : '';
         $stmt = $db->prepare("
             SELECT id FROM ventas
             WHERE tipo_comprobante IN ($tipos)
               AND (cae IS NULL OR cae = '')
-              AND afip_intentos < ?
+              AND afip_intentos < ?$sinSuc
             ORDER BY id ASC
             LIMIT " . self::AFIP_AUTO_LOTE
         );

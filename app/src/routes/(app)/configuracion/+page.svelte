@@ -10,7 +10,7 @@
 	type Vista = 'negocio' | 'contables' | 'avanzado';
 	type Config = Record<string, unknown>;
 	type Caja = { id: number; nombre: string; tipo: 'venta' | 'compra'; activo: boolean | number; sucursal_id?: number | null; deposito_id?: number | null };
-	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean; ventas_sin_stock?: boolean | null };
+	type Sucursal = { id: number; nombre: string; nombre_fantasia: string | null; domicilio: string | null; telefono: string | null; email: string | null; punto_venta: number | string | null; activo: boolean | number; iibb?: string | null; website?: string | null; pv_propio?: boolean; ventas_sin_stock?: boolean | null; hub_token_fin?: string | null; hub_estado?: string | null; hub_verificado_en?: string | null };
 	type Deposito = { id: number; nombre: string; descripcion: string | null; es_principal: boolean | number; es_central?: boolean; sucursal_id?: number; activo: boolean | number };
 	type Acceso = { sucursal_id: number; rol: 'admin' | 'user'; permisos: Record<string, boolean> | null };
 	type Usuario = {
@@ -925,6 +925,22 @@
 			: sucursales.filter((s) => (leerSesion()?.sucursales ?? []).some((x) => x.id === s.id && x.rol === 'admin'))
 	);
 	let sucActivaId = $state<number | null>(null);
+	// Licencia (Hub): cuántas sucursales habilita (null = no informado, sin
+	// límite) y el token propio de cada sucursal distinta de la 1.
+	let licHabilitadas = $state<number | null>(null);
+	let sucHubToken = $state('');
+	const sucActivas = $derived(sucursales.filter((s) => !!s.activo).length);
+	const sinCupo = $derived(licHabilitadas !== null && sucActivas >= licHabilitadas);
+	const sucActual = $derived(sucursales.find((s) => s.id === sucActivaId) ?? null);
+	const HUB_ESTADO_TXT: Record<string, string> = { al_dia: 'al día', en_gracia: 'en período de gracia', bloqueado: 'bloqueada', token_invalido: 'token rechazado (¿dada de baja?)' };
+	async function desvincularToken() {
+		if (!sucActivaId) return;
+		const res = await api(`/sucursales/${sucActivaId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hub_token: '' }) });
+		const d = await res.json();
+		if (!res.ok) return toast_(d.error || 'No se pudo desvincular', 'err');
+		toast_('Token desvinculado', 'ok');
+		await cargarSucursales();
+	}
 	let sucForm = $state({ nombre: '', nombre_fantasia: '', domicilio: '', telefono: '', email: '', iibb: '', website: '', punto_venta: '', pv_propio: false, ventas_sin_stock: '' as '' | '1' | '0', activo: true });
 	let depositos = $state<Deposito[]>([]);
 	let depositosCargando = $state(false);
@@ -956,6 +972,7 @@
 	}
 
 	function seleccionarSucursal(id: number | null) {
+		sucHubToken = '';
 		sucActivaId = id;
 		if (id === null) {
 			cargarFormDesdeSucursal(null);
@@ -1027,6 +1044,8 @@
 			toast_('El nombre de la sucursal es requerido', 'err');
 			return;
 		}
+		// Token de la licencia de la sucursal: solo si se cargó uno (vacío = no tocar).
+		if (modoMulti && superadmin && sucActivaId !== 1 && sucHubToken.trim()) body.hub_token = sucHubToken.trim();
 		guardandoSucursal = true;
 		try {
 			const url = sucActivaId ? `/sucursales/${sucActivaId}` : '/sucursales';
@@ -1039,6 +1058,7 @@
 			}
 			const eraNueva = !sucActivaId;
 			sucActivaId = sucActivaId || data.id;
+			sucHubToken = '';
 			await cargarSucursales();
 			if (eraNueva) await cargarCajas();
 			toast_(eraNueva ? 'Sucursal creada, con su caja y su depósito' : 'Sucursal guardada', 'ok');
@@ -1382,6 +1402,7 @@
 		modo_restringido: boolean;
 		mensaje: string | null;
 		fecha_ultima_verificacion_exitosa: string | null;
+		sucursales_habilitadas?: number | null;
 	};
 	let licEstado = $state<LicenciaEstado | null>(null);
 	let licMostrarControles = $state(false); // solo rol Servidor: /licencia/verificar exige localhost
@@ -1391,6 +1412,7 @@
 	async function cargarLicencia() {
 		try {
 			licEstado = await apiJson<LicenciaEstado>('/licencia/estado');
+			licHabilitadas = licEstado?.sucursales_habilitadas ?? null;
 		} catch {
 			licEstado = null;
 		}
@@ -1406,6 +1428,7 @@
 			});
 			const d = await r.json();
 			licEstado = d;
+			licHabilitadas = d.sucursales_habilitadas ?? null;
 			toast_(
 				d.verificacion_ok ? 'Licencia verificada correctamente.' : 'No se pudo verificar la licencia ahora.',
 				d.verificacion_ok ? 'ok' : 'err'
@@ -1429,6 +1452,7 @@
 			});
 			const d = await r.json();
 			licEstado = d;
+			licHabilitadas = d.sucursales_habilitadas ?? null;
 			if (d.verificacion_ok) {
 				licTokenNuevo = '';
 				toast_('Token guardado y verificado correctamente.', 'ok');
@@ -1635,7 +1659,7 @@
 								{/if}
 								<!-- Agregar sucursales requiere el modo multisucursal, que habilita soporte. -->
 								{#if modoMulti}
-									{#if superadmin}<button class="suc-tab-add" title="Agregar sucursal" onclick={() => seleccionarSucursal(null)}>+</button>{/if}
+									{#if superadmin}<button class="suc-tab-add" disabled={sinCupo} title={sinCupo ? `Tu licencia habilita ${licHabilitadas} sucursales. Para sumar otra, contactá a soporte.` : 'Agregar sucursal'} onclick={() => seleccionarSucursal(null)}>+</button>{/if}
 								{/if}
 							</div>
 						</div>
@@ -1685,6 +1709,21 @@
 							</div>
 							{#if modoMulti}
 								<p class="suc-ayuda">Lo que dejes vacío se toma de los datos de la empresa al imprimir los comprobantes. Razón social, CUIT y condición de IVA son siempre los de la empresa.</p>
+								{#if superadmin && sucActivaId !== 1}
+									<div class="suc-hub">
+										<label for="suc-f-hub">Token de la licencia de esta sucursal</label>
+										{#if sucActual?.hub_token_fin}
+											<div class="suc-hub-estado">
+												Vinculada (termina en <code>{sucActual.hub_token_fin}</code>) · {HUB_ESTADO_TXT[sucActual.hub_estado ?? ''] ?? 'sin verificar todavía'}{sucActual.hub_verificado_en ? ` · última verificación ${sucActual.hub_verificado_en.slice(0, 16)}` : ''}
+												<button class="btn-mini" onclick={desvincularToken}>Desvincular</button>
+											</div>
+										{:else if sucActivaId !== null}
+											<div class="suc-hub-estado">Sin vincular: la sucursal opera igual, pero conviene cargar su token.</div>
+										{/if}
+										<input id="suc-f-hub" type="text" class="form-input" autocomplete="off" spellcheck="false" placeholder={sucActual?.hub_token_fin ? 'Pegá un token nuevo para reemplazarlo' : 'Pegá el token que te dio soporte'} bind:value={sucHubToken} />
+										<span class="suc-pc-fija-ayuda">Cada sucursal se da de alta primero en la licencia y tiene su propio token.{licHabilitadas !== null ? ` Tu licencia habilita ${licHabilitadas} ${licHabilitadas === 1 ? 'sucursal' : 'sucursales'} (activas: ${sucActivas}).` : ''}</span>
+									</div>
+								{/if}
 							{/if}
 							<div class="suc-form-footer">
 								<label><input type="checkbox" bind:checked={sucForm.activo} /> Activa</label>
@@ -3080,6 +3119,22 @@
 		color: var(--neo-text-3);
 		display: block;
 		margin-bottom: 4px;
+	}
+	.suc-hub {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 12px;
+	}
+	.suc-hub label {
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.suc-hub-estado {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 12px;
 	}
 	.suc-ayuda {
 		font-size: 12px;

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/Sucursal.php';
 require_once __DIR__ . '/../helpers/LogAcciones.php';
+require_once __DIR__ . '/LicenciaController.php';
 
 class SucursalesController {
 
@@ -34,6 +35,23 @@ class SucursalesController {
             $r['deposito_principal_id'] = $r['deposito_principal_id'] !== null ? (int)$r['deposito_principal_id'] : null;
         }
         unset($r);
+        // Vínculo con el Hub de cada sucursal: solo para el superadmin, y del
+        // token solo los últimos 4 caracteres (para reconocerlo).
+        if (Sucursal::modoMulti() && Auth::esSuperadmin()) {
+            try {
+                $hub = $db->query("SELECT id, hub_estado, hub_verificado_en, RIGHT(hub_token, 4) AS fin FROM sucursales")
+                          ->fetchAll(PDO::FETCH_UNIQUE);
+            } catch (\Throwable $e) {
+                $hub = []; // migración 97 sin aplicar
+            }
+            foreach ($rows as &$r) {
+                $h = $hub[$r['id']] ?? null;
+                $r['hub_token_fin']     = $h && $h['fin'] !== null ? $h['fin'] : null;
+                $r['hub_estado']        = $h['hub_estado'] ?? null;
+                $r['hub_verificado_en'] = $h['hub_verificado_en'] ?? null;
+            }
+            unset($r);
+        }
         // Modo multi: "vender sin stock" propio de la sucursal (null = el de la empresa).
         if (Sucursal::modoMulti()) {
             try {
@@ -72,6 +90,9 @@ class SucursalesController {
         $pv = self::puntoVentaBody($body);
 
         $db = DB::get();
+        self::exigirCupo($db);
+        $hub = self::hubTokenBody($db, $body, 0);
+
         $db->beginTransaction();
         try {
             $vals = [$nombre];
@@ -83,6 +104,7 @@ class SucursalesController {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             ")->execute($vals);
             $id = (int)$db->lastInsertId();
+            if (is_array($hub)) self::guardarHub($db, $id, $hub);
 
             // Toda sucursal nueva nace con un depósito y una caja de venta
             // (decisión C3): queda lista para operar sin pasos extra.
@@ -100,6 +122,64 @@ class SucursalesController {
 
         LogAcciones::registrar('crear_sucursal', 'sucursal', $id, ['nombre' => $nombre, 'caja_id' => $cajaId]);
         json(201, ['ok' => true, 'id' => $id, 'caja_id' => $cajaId]);
+    }
+
+    /**
+     * Cupo de la licencia: el Hub informa cuántas sucursales habilita el
+     * cliente (cada una se da de alta primero allá, con su cargo). Si el Hub
+     * no lo informó todavía (null), no se limita nada.
+     */
+    private static function exigirCupo(PDO $db): void {
+        $hab = LicenciaController::sucursalesHabilitadas();
+        if ($hab === null) return;
+        $activas = (int)$db->query("SELECT COUNT(*) FROM sucursales WHERE activo = 1")->fetchColumn();
+        if ($activas >= $hab) {
+            json(403, ['error' => "Tu licencia habilita $hab " . ($hab === 1 ? 'sucursal' : 'sucursales') .
+                " y ya hay $activas activas. Para sumar otra, primero hay que darla de alta en la licencia (contactá a soporte)."]);
+        }
+    }
+
+    /**
+     * hub_token del body. false = no viene (no se toca); null = desvincular;
+     * array = token validado ['token', 'estado']. Solo el superadmin.
+     */
+    private static function hubTokenBody(PDO $db, array $body, int $id): array|null|false {
+        if (!array_key_exists('hub_token', $body)) return false;
+        Auth::requireSuperadmin();
+        $t = trim((string)($body['hub_token'] ?? ''));
+        if ($t === '') return null;
+        if ($id === 1) json(400, ['error' => 'La sucursal principal usa el token de la licencia (el del asistente de instalación).']);
+        if (!preg_match('/^[A-Za-z0-9_\-]{16,64}$/', $t)) {
+            json(400, ['error' => 'El token de la sucursal no es válido. Copialo completo, sin espacios.']);
+        }
+        if ($t === LicenciaController::tokenPrincipal()) {
+            json(409, ['error' => 'Ese es el token de la licencia principal (sucursal 1). Cada sucursal tiene el suyo.', 'codigo' => 'token_duplicado']);
+        }
+        try {
+            $st = $db->prepare("SELECT nombre FROM sucursales WHERE hub_token = ? AND id <> ?");
+            $st->execute([$t, $id]);
+            $otra = $st->fetchColumn();
+        } catch (\Throwable $e) {
+            json(409, ['error' => 'Falta una actualización de la base para vincular el token. Reiniciá el programa.']);
+        }
+        if ($otra !== false) {
+            json(409, ['error' => "Ese token ya está vinculado a la sucursal \"$otra\".", 'codigo' => 'token_duplicado']);
+        }
+        // Se valida contra el Hub. Solo un rechazo explícito (401) frena: sin
+        // conexión se guarda igual y lo confirma el próximo heartbeat.
+        $r = LicenciaController::consultarToken($t);
+        if ($r['http_code'] === 401) {
+            json(400, ['error' => 'La licencia rechazó ese token (no existe o la sucursal está dada de baja).']);
+        }
+        return ['token' => $t, 'estado' => $r['data']['estado'] ?? null];
+    }
+
+    /** Vincula (array) o desvincula (null) el token del Hub de una sucursal. */
+    private static function guardarHub(PDO $db, int $id, ?array $hub): void {
+        // hub_verificado_en arranca al vincular: el plazo de 15 días corre desde ahí.
+        $ahora = (new DateTimeImmutable('now', new DateTimeZone('America/Argentina/Buenos_Aires')))->format('Y-m-d H:i:s');
+        $db->prepare("UPDATE sucursales SET hub_token = ?, hub_estado = ?, hub_verificado_en = ? WHERE id = ?")
+           ->execute($hub === null ? [null, null, null, $id] : [$hub['token'], $hub['estado'], $ahora, $id]);
     }
 
     /** Campos de texto propios de una sucursal (vacío = se usa el de la empresa). */
@@ -150,7 +230,10 @@ class SucursalesController {
             // formularios mandan "activo" siempre: solo un CAMBIO lo exige.
             $act = $db->prepare("SELECT activo FROM sucursales WHERE id = ?");
             $act->execute([$id]);
-            if ((bool)$act->fetchColumn() !== (bool)$body['activo']) Auth::requireSuperadmin();
+            $estabaActiva = (bool)$act->fetchColumn();
+            if ($estabaActiva !== (bool)$body['activo']) Auth::requireSuperadmin();
+            // Reactivar ocupa un lugar de la licencia.
+            if (!$estabaActiva && $body['activo']) self::exigirCupo($db);
             // Siempre tiene que quedar al menos una sucursal activa operando.
             if (!$body['activo']) {
                 $otras = $db->prepare("SELECT COUNT(*) FROM sucursales WHERE activo = 1 AND id <> ?");
@@ -163,7 +246,12 @@ class SucursalesController {
             $params[] = $body['activo'] ? 1 : 0;
         }
         $vssCambia = Sucursal::modoMulti() && array_key_exists('ventas_sin_stock', $body);
-        if (empty($sets) && !$vssCambia) json(400, ['error' => 'Nada que actualizar']);
+        $hub       = Sucursal::modoMulti() ? self::hubTokenBody($db, $body, $id) : false;
+        if (empty($sets) && !$vssCambia && $hub === false) json(400, ['error' => 'Nada que actualizar']);
+        if ($hub !== false) {
+            self::guardarHub($db, $id, $hub);
+            LogAcciones::registrar($hub === null ? 'desvincular_token_sucursal' : 'vincular_token_sucursal', 'sucursal', $id, []);
+        }
 
         if ($sets) {
             $params[] = $id;

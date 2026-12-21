@@ -503,6 +503,27 @@
     </div>
   </div>
 
+  <!-- ── 9.5 Otras sucursales (solo si la licencia habilita 2 o más) ── -->
+  <div class="panel" id="panel-sucursales">
+    <div class="titulo">Otras sucursales <span class="badge-opcional">Opcional</span></div>
+    <div class="sub" id="sc-sub"></div>
+    <div class="lista-creados" id="sc-lista"></div>
+    <hr class="sep" id="sc-sep" style="display:none">
+    <div class="form-grid">
+      <div class="form-group fg-full"><label class="form-label">Nombre de la sucursal</label><input class="form-input" id="sc-nombre" placeholder="Ej: Sucursal Centro"></div>
+      <div class="form-group fg-full">
+        <label class="form-label">Token de la licencia de esa sucursal</label>
+        <input class="form-input" id="sc-token" autocomplete="off" spellcheck="false">
+        <span class="form-hint">Cada sucursal tiene su propio token (te lo da soporte). Se crea con una caja y un depósito propios.</span>
+      </div>
+    </div>
+    <div id="sc-resultado"></div>
+    <div class="btn-row">
+      <button class="btn-sec" id="sc-btn-agregar">Agregar sucursal</button>
+      <button class="btn-pri" id="sc-btn-continuar">Continuar</button>
+    </div>
+  </div>
+
   <!-- ── 10. Resumen + commit ─────────────────────────────────── -->
   <div class="panel" id="panel-listo">
     <div class="titulo" id="ls-titulo">Revisá y confirmá</div>
@@ -551,6 +572,8 @@ const wiz = {
   carpetas: null,   // { comprobantes, backups } o null
   usuarios: [],     // [{ nombre, pin, rol }, ...]
   cajas:    [],     // [{ nombre, tipo }, ...]
+  sucHabilitadas: null, // sucursales que habilita la licencia (lo informa el Hub)
+  sucursales: [],   // otras sucursales: [{ nombre, token }, ...]
 };
 
 // ── Advertir si el usuario intenta salir a mitad del wizard ───────
@@ -593,6 +616,7 @@ function anterior() { if (pasoIdx > 0) { pasoIdx--; mostrarPaso(); } }
 $('btn-atras').addEventListener('click', anterior);
 
 function onEnterPaso(paso) {
+  if (paso === 'sucursales') renderSucursalesWiz();
   if (paso === 'afip') {
     $('af-razon').value = wiz.negocio?.razon_social || '';
     $('af-cuit').value  = wiz.negocio?.cuit || '';
@@ -640,9 +664,12 @@ async function validarToken() {
 
     if (d.verificacion_ok) {
       lcTokenValidado = token;
+      wiz.sucHabilitadas = Number.isInteger(d.sucursales_habilitadas) ? d.sucursales_habilitadas : null;
+      const multi = (wiz.sucHabilitadas ?? 0) >= 2
+        ? `<br><span style="opacity:.8">Tu licencia habilita ${wiz.sucHabilitadas} sucursales.</span>` : '';
       $('lc-resultado').innerHTML =
         `<div class="aviso ok"><strong>${esc(d.cliente_nombre ?? '')}</strong><br>` +
-        `<span style="opacity:.8">${esc(d.sucursal_nombre ?? '')}</span></div>`;
+        `<span style="opacity:.8">${esc(d.sucursal_nombre ?? '')}</span>${multi}</div>`;
       $('lc-btn-validar-row').style.display = 'none';
       $('lc-btn-confirmar-row').style.display = 'flex';
     } else {
@@ -705,7 +732,8 @@ $('or-btn-continuar').addEventListener('click', async () => {
     let estado;
     try { estado = await fetch(`${API}/instalacion/estado`).then(r => r.json()); } catch { estado = { requiere_conexion: true }; }
     if (estado.requiere_conexion || estado.requiere_schema) pasos.push('conexion');
-    pasos.push('admin', 'negocio', 'afip', 'logo', 'impresora', 'carpetas', 'usuarios', 'cajas', 'listo');
+    pasos.push('admin', 'negocio', 'afip', 'logo', 'impresora', 'carpetas', 'usuarios', 'cajas',
+      ...((wiz.sucHabilitadas ?? 0) >= 2 ? ['sucursales'] : []), 'listo');
     document.querySelector('#panel-conexion .modo-row').style.display = '';
   }
   siguiente();
@@ -1024,6 +1052,36 @@ $('cj-btn-agregar').addEventListener('click', () => {
 
 $('cj-btn-continuar').addEventListener('click', siguiente);
 
+// ── Paso 9.5: Otras sucursales ────────────────────────────────────
+function renderSucursalesWiz() {
+  const extra = Math.max(0, (wiz.sucHabilitadas ?? 1) - 1);
+  $('sc-sub').textContent = `Tu licencia habilita ${wiz.sucHabilitadas} sucursales: la que acabás de cargar y ${extra} más. ` +
+    'Podés agregarlas ahora o después, desde Configuración → Sucursales.';
+  $('sc-lista').innerHTML = wiz.sucursales.map((x, i) =>
+    `<div class="item-row">${esc(x.nombre)}<span class="meta">token …${esc(x.token.slice(-4))}</span>` +
+    `<button class="del" data-i="${i}" title="Quitar">✕</button></div>`
+  ).join('');
+  $('sc-lista').querySelectorAll('.del').forEach(b => b.addEventListener('click', () => {
+    wiz.sucursales.splice(parseInt(b.dataset.i), 1); renderSucursalesWiz();
+  }));
+  $('sc-sep').style.display = wiz.sucursales.length ? 'block' : 'none';
+  $('sc-btn-agregar').disabled = wiz.sucursales.length >= extra;
+}
+
+$('sc-btn-agregar').addEventListener('click', () => {
+  const nombre = $('sc-nombre').value.trim();
+  const token  = $('sc-token').value.trim();
+  if (!nombre) { aviso($('sc-resultado'), 'Ingresá el nombre de la sucursal', 'err'); return; }
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) { aviso($('sc-resultado'), 'Pegá el token completo de esa sucursal, sin espacios', 'err'); return; }
+  if (token === lcTokenValidado) { aviso($('sc-resultado'), 'Ese es el token de la primera sucursal. Cada sucursal tiene el suyo.', 'err'); return; }
+  if (wiz.sucursales.some(x => x.token === token)) { aviso($('sc-resultado'), 'Ese token ya está en la lista', 'err'); return; }
+  wiz.sucursales.push({ nombre, token });
+  $('sc-nombre').value = ''; $('sc-token').value = ''; aviso($('sc-resultado'), '', '');
+  renderSucursalesWiz();
+});
+
+$('sc-btn-continuar').addEventListener('click', siguiente);
+
 // ── Paso 10: Resumen + Commit ─────────────────────────────────────
 function resumenVal(v) {
   return v ? `<span class="resumen-val">${esc(v)}</span>` : `<span class="resumen-val dim">No configurado</span>`;
@@ -1040,6 +1098,7 @@ function renderResumen() {
       <div class="resumen-fila"><span class="resumen-lbl">Impresora</span>${resumenVal(wiz.impresora)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Usuarios extra</span>${resumenVal(wiz.usuarios.length ? wiz.usuarios.map(u => u.nombre).join(', ') : null)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Cajas</span>${resumenVal(wiz.cajas.length ? wiz.cajas.map(c => c.nombre).join(', ') : null)}</div>
+      ${(wiz.sucHabilitadas ?? 0) >= 2 ? `<div class="resumen-fila"><span class="resumen-lbl">Otras sucursales</span>${resumenVal(wiz.sucursales.length ? wiz.sucursales.map(x => x.nombre).join(', ') : null)}</div>` : ''}
     </div>`;
 }
 
@@ -1130,7 +1189,20 @@ async function ejecutarCommit() {
     }
     progEstado(pAdm, 'ok', '✓');
 
-    const ah = { 'X-Usuario-Id': String(adminId) };
+    // Sesión real del admin recién creado. Sin sesión, estas llamadas pasan
+    // solo por el "modo instalación" del backend (Auth::modoInstalacion),
+    // que se termina apenas existe la primera caja: crear una segunda caja
+    // (o las otras sucursales) daba 403. Si el login falla, se sigue como antes.
+    let tokenAdm = null;
+    try {
+      const rLg = await fetch(`${API}/usuarios/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario_id: adminId, pin: wiz.admin.pin }),
+      });
+      if (rLg.ok) tokenAdm = (await rLg.json()).token || null;
+    } catch { /* sin sesión: modo instalación */ }
+
+    const ah = { 'X-Usuario-Id': String(adminId), ...(tokenAdm ? { 'X-Auth-Token': tokenAdm } : {}) };
     const jh = { 'Content-Type': 'application/json', ...ah };
 
     // 2. Datos del negocio + opcionales de texto
@@ -1241,6 +1313,35 @@ async function ejecutarCommit() {
       if (!rC.ok) throw new Error(`Al crear caja ${c.nombre}: ` + (dC.error || ''));
       cajasCreadas.push({ ...c, id: dC.id });
       progEstado(pC, 'ok', '✓');
+    }
+
+    // 7. Multisucursal: con la configuración de la empresa ya creada, una
+    // nueva verificación de la licencia enciende el modo (con lo que informó
+    // el Hub en el paso de licencia, aunque esta llamada no llegue al Hub).
+    // Las otras sucursales no frenan la instalación: si una falla, se avisa
+    // y se puede agregar después desde Configuración.
+    if ((wiz.sucHabilitadas ?? 0) >= 2) {
+      const pM = progAgregar('Activando varias sucursales…');
+      progEstado(pM, 'ejecutando', '↻');
+      try {
+        await fetch(`${API}/licencia/verificar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        progEstado(pM, 'ok', '✓');
+      } catch {
+        progEstado(pM, 'warn', '⚠', 'Se activa solo en el próximo chequeo de la licencia.');
+      }
+      for (const sc of wiz.sucursales) {
+        const pS = progAgregar(`Creando sucursal ${sc.nombre}…`);
+        progEstado(pS, 'ejecutando', '↻');
+        try {
+          const rS = await fetch(`${API}/sucursales`, { method: 'POST', headers: jh, body: JSON.stringify({ nombre: sc.nombre, hub_token: sc.token }) });
+          const dS = await rS.json().catch(() => ({}));
+          // token_duplicado: ya se creó en un intento anterior de este commit.
+          if (rS.ok || dS.codigo === 'token_duplicado') progEstado(pS, 'ok', '✓');
+          else progEstado(pS, 'warn', '⚠', (dS.error || 'No se pudo crear') + ' — podés agregarla después desde Configuración → Sucursales.');
+        } catch (e) {
+          progEstado(pS, 'warn', '⚠', 'No se pudo crear: ' + (e?.message || 'error de red') + ' — podés agregarla después desde Configuración → Sucursales.');
+        }
+      }
     }
 
     commitResult = { adminId, adminNombre: wiz.admin.nombre, cajasCreadas };
