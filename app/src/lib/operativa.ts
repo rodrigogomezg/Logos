@@ -2,6 +2,7 @@
 // tieneMultiSucursal de pos/auth.js. Mismo contrato sessionStorage (por
 // pestaña, no por localStorage) para que conviva sin fricción con páginas
 // legacy todavía no migradas que leen/escriben las mismas claves.
+import { writable } from 'svelte/store';
 import { leerSesion, guardarSesion, puede, type Sesion } from './session';
 import { apiUrl } from './api';
 
@@ -226,3 +227,8 @@ export async function cajasParaFiltro(): Promise<OpcionFiltro[]> {
 		return [];
 	}
 }
+
+// Nombres de la caja y la sucursal en las que se está operando, para mostrarlos
+// en pantalla (el POS). Los publica el layout, que es quien tiene las listas;
+// la barra lateral solo muestra iconos.
+export const contextoOperativo = writable<{ caja: string; sucursal: string }>({ caja: '', sucursal: '' });

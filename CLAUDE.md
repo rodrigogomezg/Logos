@@ -1452,3 +1452,26 @@ El menú "Reportes" pasó a llamarse **Mi Negocio** (la página interna
   es scoped. Convención: un `:global(...)` en una página de ruta afecta a toda la
   app mientras la SPA siga abierta — usarlo solo con un selector que ninguna otra
   pantalla pueda matchear.
+
+## Barra lateral de navegación (21/12/2026)
+
+Pedido de Rodrigo: ganar espacio vertical cambiando la barra superior por una
+barra a la izquierda, solo con iconos. No queda barra superior: sucursal/caja,
+bitácora, configuración, tour y usuario (con "Cerrar sesión") van abajo.
+
+- `app/src/lib/BarraLateral.svelte` (dibujo y comportamiento) +
+  `iconos-barra.ts` (un icono por sección). Qué entradas hay y con qué permisos
+  se arma en `(app)/+layout.svelte` (`itemsArriba` / `itemsAbajo`): una sección
+  nueva se agrega ahí.
+- **Triángulo seguro**: los desplegables abren hacia la derecha; mientras el mouse
+  esté dentro del triángulo (último punto sobre el icono → esquinas izquierdas del
+  menú) pisar otro icono no cambia de menú. Quieto 350 ms sobre otro icono sí
+  cambia; un click en otro icono va a ese icono. Para probarlo hay que simular un
+  movimiento continuo (un paso cada ~16 ms): puntos sueltos con pausa cuentan como
+  "se quedó quieto".
+- Como la barra no muestra texto, **el POS indica la caja (y la sucursal) en su
+  encabezado** vía el store `contextoOperativo` de `$lib/operativa`.
+- Los iconos con destino son `<a href>` a propósito: el tour guiado apunta a
+  `a[href="/ventas"]` y similares.
+- Las clases `.app-nav` / `.nav-*` de `pos/neo.css` y `pos-base-core.css` siguen
+  existiendo solo para las páginas legacy; la SPA usa el prefijo `bl-`.

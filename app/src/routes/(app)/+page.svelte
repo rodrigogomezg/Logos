@@ -7,7 +7,7 @@
 	import { toast_ } from '$lib/toast';
 	import { confirmar } from '$lib/confirm';
 	import { leerSesion } from '$lib/session';
-	import { cajaOperativaId, sucursalActivaInactiva, tieneMultiSucursal } from '$lib/operativa';
+	import { cajaOperativaId, sucursalActivaInactiva, tieneMultiSucursal, contextoOperativo } from '$lib/operativa';
 	const sucursalInactiva = sucursalActivaInactiva();
 	import { preguntarOcultarDescuentos } from '$lib/descuento-prompt';
 	import { setTourSteps, type TourStep } from '$lib/tour';
@@ -1584,6 +1584,13 @@
 {/if}
 
 <div class="top-bar">
+	<!-- La barra lateral solo tiene iconos: acá queda a la vista en qué caja se está vendiendo. -->
+	{#if $contextoOperativo.caja}
+		<div class="tb-caja">
+			<span class="tb-caja-lbl">{$contextoOperativo.sucursal || 'Caja'}</span>
+			<span class="tb-caja-nom" title={$contextoOperativo.caja}>{$contextoOperativo.caja}</span>
+		</div>
+	{/if}
 	<div class="tb-cliente">
 		<label for="input-cliente">Cliente <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px">(F4)</span></label>
 		<div class="cli-search-wrap">
@@ -2312,10 +2319,13 @@
 	.pm-btn-primary:disabled { background: var(--neo-bg-deep); color: var(--neo-text-3); cursor: not-allowed; box-shadow: var(--neo-i1); }
 
 	.top-bar { background: var(--neo-bg); box-shadow: 0 4px 16px var(--neo-sd), 0 -2px 6px var(--neo-sl); padding: 12px 16px; display: flex; align-items: flex-end; gap: 14px; flex-shrink: 0; border-bottom: 1px solid var(--primary-soft-2); }
-	.tb-cliente { flex: 1; min-width: 0; }
+	.tb-cliente { flex: 1 1 240px; min-width: 210px; }
+	.tb-caja { flex-shrink: 1; min-width: 70px; max-width: 170px; }
+	.tb-caja-lbl { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.tb-caja-nom { display: block; padding: 8px 0; font-size: 13px; font-weight: 700; color: var(--color-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tb-comp { width: 148px; flex-shrink: 0; }
 	.tb-fecha { width: 132px; flex-shrink: 0; }
-	.tb-obs { width: 230px; flex-shrink: 0; }
+	.tb-obs { width: 230px; flex-shrink: 1; min-width: 100px; }
 	.top-bar label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); margin-bottom: 5px; }
 	.top-bar input[type=text], .top-bar input[type=date], .top-bar select {
 	  width: 100%; padding: 8px 10px; border: none; border-radius: var(--neo-r-xs);
