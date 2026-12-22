@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/Logos/logos_logo.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contactos — Logos</title>
+<script src="config.js"></script>
+<script src="helpers.js"></script>
+<link rel="stylesheet" href="/Logos/pos/pos-base.css">
+<style>
+/* ── layout ─────────────────────────────────────────────── */
+.page-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 12px; gap: 10px; background: var(--neo-bg-deep); }
+
+/* ── toolbar ─────────────────────────────────────────────── */
+.toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--neo-bg); border-radius: var(--neo-r-md);
+  padding: 8px 12px; box-shadow: var(--neo-e2);
+}
+.toolbar .tab-grupo { display: flex; border-radius: var(--neo-r-sm); overflow: hidden; box-shadow: var(--neo-e1); }
+.tab-tipo { padding: 7px 18px; background: var(--neo-bg); border: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; color: var(--neo-text-3); font-family: inherit; transition: color var(--neo-t-fast), box-shadow var(--neo-t-fast); }
+.tab-tipo.activo { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); color: var(--neo-accent); }
+.toolbar-sep { width: 1px; background: var(--color-bg-alt); height: 30px; margin: 0 4px; }
+.busqueda {
+  flex: 1; min-width: 180px; max-width: 360px; padding: 7px 11px; border: none;
+  border-radius: var(--neo-r-xs); font-size: 13px; font-family: inherit; outline: none;
+  background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-i1);
+  transition: box-shadow var(--neo-t-fast);
+}
+.busqueda:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+.filtro-activo {
+  padding: 7px 12px; border: none; border-radius: var(--neo-r-xs); font-size: 11px;
+  font-family: inherit; outline: none; background: var(--neo-bg); color: var(--neo-text);
+  cursor: pointer; box-shadow: var(--neo-i1);
+}
+
+/* ── card/table ─────────────────────────────────────────── */
+.card { background: var(--neo-bg-deep); border-radius: var(--neo-r-lg); box-shadow: var(--neo-i1); flex: 1; display: flex; flex-direction: column; overflow: hidden; border: none !important; }
+.tabla-wrap { flex: 1; overflow: auto; }
+.tabla-wrap::-webkit-scrollbar { width: 6px; }
+.tabla-wrap::-webkit-scrollbar-track { background: var(--neo-bg-deep); }
+.tabla-wrap::-webkit-scrollbar-thumb { background: var(--neo-sd); border-radius: 3px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { position: sticky; top: 0; background: var(--neo-bg-deep); padding: 9px 12px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--color-ink); border-bottom: 1px solid var(--borde-fuerte); white-space: nowrap; }
+tbody tr { border-bottom: 1px solid var(--borde); cursor: pointer; }
+tbody tr:hover { background: var(--color-bg-alt); }
+tbody tr.inactivo { opacity: .5; }
+tbody td { padding: 9px 12px; vertical-align: middle; color: var(--neo-text); }
+.badge { display: inline-block; padding: 2px 7px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; border-radius: var(--neo-r-xs); box-shadow: var(--neo-e1); }
+.badge-verde { background: rgba(39,174,96,.1);  color: var(--neo-success); }
+.badge-gris  { background: var(--color-bg-alt); color: var(--neo-text-3); }
+.badge-azul  { background: var(--primary-soft-2); color: var(--neo-accent);  }
+
+/* ── pagination ─────────────────────────────────────────── */
+.pagination { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--borde-fuerte); background: var(--neo-bg-deep); font-size: 12px; color: var(--neo-text-3); }
+.pagination button { padding: 4px 10px; border: none; background: var(--neo-bg); color: var(--neo-text); font-size: 11px; cursor: pointer; font-family: inherit; border-radius: var(--neo-r-xs); box-shadow: var(--neo-e1); transition: box-shadow var(--neo-t-fast); }
+.pagination button:disabled { opacity: .4; cursor: default; }
+.pagination button.activo { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); color: var(--neo-accent); }
+
+/* ── btn strip ───────────────────────────────────────────── */
+.btn { padding: 7px 16px; border: none; border-radius: var(--neo-r-xs); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; cursor: pointer; font-family: inherit; }
+.btn-ok  { background: var(--neo-accent); color: white; box-shadow: 3px 3px 7px var(--neo-accent-glow); }
+.btn-ok:hover { background: var(--neo-accent-h); }
+.btn-sec { background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-e2); transition: box-shadow var(--neo-t-fast); }
+.btn-sec:hover { box-shadow: var(--neo-e3); }
+
+/* ── empty/loading ───────────────────────────────────────── */
+.estado-tabla { text-align: center; padding: 48px 20px; color: var(--neo-text-3); font-size: 13px; }
+
+/* ── import modal ────────────────────────────────────────── */
+.drop-zone {
+  border: 1px dashed var(--borde-fuerte); padding: 32px; text-align: center;
+  cursor: pointer; font-size: 13px; color: #9B9590; background: #FAFAF9;
+  transition: border-color 120ms, background 120ms;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--color-primary); background: var(--primary-soft); color: #111; }
+.import-result { font-size: 13px; line-height: 1.7; color: #111; }
+.import-result .ok  { color: #15803d; font-weight: 600; }
+.import-result .err { color: #B91C1C; }
+.errores-lista { max-height: 120px; overflow-y: auto; background: #fff; border: 1px solid var(--borde-fuerte); padding: 8px 10px; font-size: 12px; color: #B91C1C; margin-top: 6px; }
+</style>
+</head>
+<body>
+<?php $nav_activo = 'contactos'; require __DIR__ . '/nav.php'; ?>
+
+<main class="page-body">
+  <!-- toolbar -->
+  <div class="toolbar">
+    <div class="tab-grupo">
+      <button class="tab-tipo activo" data-tipo="clientes">Clientes</button>
+      <button class="tab-tipo" data-tipo="proveedores">Proveedores</button>
+    </div>
+    <div class="toolbar-sep"></div>
+    <input type="search" class="busqueda" id="buscador" placeholder="Buscar por nombre, CUIT o email…">
+    <select class="filtro-activo" id="filtro-activo">
+      <option value="">Todos</option>
+      <option value="1" selected>Activos</option>
+      <option value="0">Inactivos</option>
+    </select>
+    <div class="nav-spacer" style="flex:1"></div>
+    <button class="btn btn-sec" id="btn-importar" style="display:none">Importar CSV</button>
+    <button class="btn btn-ok" id="btn-nuevo">+ Nuevo</button>
+  </div>
+
+  <!-- tabla -->
+  <div class="card">
+    <div class="tabla-wrap">
+      <table id="tabla-contactos">
+        <thead id="thead-contactos"></thead>
+        <tbody id="tbody-contactos"><tr><td colspan="99" class="estado-tabla">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="paginacion"></div>
+  </div>
+</main>
+
+<!-- ═══ Modal Importar CSV ════════════════════════════════════════ -->
+<div class="cm-overlay cm-oculto" id="modal-import">
+  <div class="cm-modal" style="width:min(96vw,540px);height:auto">
+    <div class="cm-header">
+      <h3 id="import-titulo">Importar CSV</h3>
+      <button class="cm-header-cerrar" id="import-cerrar">✕</button>
+    </div>
+    <div class="cm-col" style="gap:12px">
+      <p style="font-size:13px;color:#9B9590;margin:0">
+        <span id="import-desc">Subí un archivo CSV con los datos.</span> Si ya existe un registro con el mismo CUIT se actualizan sus datos.
+        <a href="#" id="link-plantilla" style="color:var(--color-primary)">Descargar plantilla</a>.
+      </p>
+      <div class="drop-zone" id="drop-zone">
+        <div>Arrastrá el archivo aquí o hacé click para seleccionar</div>
+        <input type="file" id="input-csv" accept=".csv,text/csv" style="display:none">
+      </div>
+      <div id="import-nombre" style="font-size:12px;color:#9B9590;display:none"></div>
+      <div id="import-result" class="import-result" style="display:none"></div>
+    </div>
+    <div class="cm-footer">
+      <button class="cm-btn cm-btn-sec" id="import-cancelar">Cancelar</button>
+      <button class="cm-btn cm-btn-ok" id="btn-subir" disabled>Subir e importar</button>
+    </div>
+  </div>
+</div>
+
+<?php include __DIR__ . '/contacto-modal.php'; ?>
+
+<script>
+'use strict';
+
+/* ─── estado ─────────────────────────────────────────────── */
+let tipo    = 'clientes';
+let pagina  = 1;
+let total   = 0;
+let paginas = 1;
+const POR_PAGINA = 50;
+let debounceTimer;
+let csvFile = null;
+
+/* ─── DOM refs ───────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const thead = $('thead-contactos');
+const tbody = $('tbody-contactos');
+const pag   = $('paginacion');
+
+/* ─── iniciar ────────────────────────────────────────────── */
+(function () {
+  const urlTipo = new URLSearchParams(location.search).get('tipo') ?? '';
+  if (urlTipo === 'proveedor' || urlTipo === 'proveedores') {
+    tipo = 'proveedores';
+    document.querySelector('.tab-tipo[data-tipo="proveedores"]')?.classList.add('activo');
+    document.querySelector('.tab-tipo[data-tipo="clientes"]')?.classList.remove('activo');
+  }
+})();
+
+document.querySelectorAll('.tab-tipo').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-tipo').forEach(b => b.classList.remove('activo'));
+    btn.classList.add('activo');
+    tipo   = btn.dataset.tipo;
+    pagina = 1;
+    $('btn-importar').style.display = '';
+    renderCabecera();
+    cargar();
+  });
+});
+
+$('buscador').addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => { pagina = 1; cargar(); }, 280);
+});
+
+$('filtro-activo').addEventListener('change', () => { pagina = 1; cargar(); });
+
+$('btn-nuevo').addEventListener('click', () =>
+  ContactoModal.nuevo(tipo, { onGuardado: () => cargar() })
+);
+$('btn-importar').addEventListener('click', abrirImport);
+
+/* ─── cabecera tabla ─────────────────────────────────────── */
+function renderCabecera() {
+  const comunes = '<th>Nombre</th><th>CUIT</th><th>Condición IVA</th><th>Teléfono</th><th>CC</th><th>Límite CC</th><th>Plazo pago</th><th>Lista</th>';
+  if (tipo === 'clientes') {
+    thead.innerHTML = '<tr>' + comunes + '<th>Dto extra</th><th>Estado</th></tr>';
+  } else {
+    thead.innerHTML = '<tr>' + comunes + '<th>Estado</th></tr>';
+  }
+}
+
+/* ─── cargar datos ───────────────────────────────────────── */
+async function cargar() {
+  tbody.innerHTML = '<tr><td colspan="99" class="estado-tabla">Cargando…</td></tr>';
+  pag.innerHTML = '';
+
+  const q      = $('buscador').value.trim();
+  const activo = $('filtro-activo').value;
+  let url = `/Logos/api/${tipo}?page=${pagina}&per_page=${POR_PAGINA}`;
+  if (q)           url += `&q=${encodeURIComponent(q)}`;
+  if (activo !== '') url += `&activo=${activo}`;
+
+  const resp = await fetch(url);
+  if (!resp.ok) { tbody.innerHTML = '<tr><td colspan="99" class="estado-tabla">Error al cargar.</td></tr>'; return; }
+  const data = await resp.json();
+
+  total   = data.total;
+  paginas = data.paginas;
+
+  if (!data.datos.length) {
+    tbody.innerHTML = '<tr><td colspan="99" class="estado-tabla">Sin resultados.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.datos.map(r => filaHTML(r)).join('');
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('click', () =>
+      ContactoModal.abrir(parseInt(tr.dataset.id), tipo, { onGuardado: () => cargar(), onEliminado: () => cargar() })
+    );
+  });
+
+  renderPaginacion();
+}
+
+function filaHTML(r) {
+  const cc    = r.cc_habilitada ? '<span class="badge badge-verde">Sí</span>' : '<span class="badge badge-gris">No</span>';
+  const lista = r.lista_precio_nombre ? `<span class="badge badge-azul">${esc(r.lista_precio_nombre)}</span>` : '—';
+  const estado = r.activo ? '<span class="badge badge-verde">Activo</span>' : '<span class="badge badge-gris">Inactivo</span>';
+  const limite = r.cc_habilitada ? `$${r.limite_credito.toLocaleString('es-AR',{maximumFractionDigits:0})}` : '—';
+  const plazo  = `<td>${r.plazo_pago_dias ? r.plazo_pago_dias + ' días' : '—'}</td>`;
+  const extra  = tipo === 'clientes'
+    ? `<td>${r.descuento_extra ? r.descuento_extra + '%' : '—'}</td>`
+    : '';
+  return `<tr data-id="${r.id}" class="${r.activo ? '' : 'inactivo'}">
+    <td>${esc(r.nombre)}</td>
+    <td>${esc(r.cuit || '—')}</td>
+    <td>${esc(r.condicion_iva || '—')}</td>
+    <td>${esc(r.telefono || '—')}</td>
+    <td>${cc}</td>
+    <td>${limite}</td>
+    ${plazo}
+    <td>${lista}</td>
+    ${extra}
+    <td>${estado}</td>
+  </tr>`;
+}
+
+function renderPaginacion() {
+  if (paginas <= 1) { pag.innerHTML = `<span>${total} registro${total !== 1 ? 's' : ''}</span>`; return; }
+  let html = `<span>${total} registros</span>`;
+  html += `<button ${pagina === 1 ? 'disabled' : ''} data-p="${pagina-1}">‹</button>`;
+  for (let p = 1; p <= paginas; p++) {
+    if (paginas > 10 && Math.abs(p - pagina) > 2 && p !== 1 && p !== paginas) { if (p === 2 || p === paginas - 1) html += '<span>…</span>'; continue; }
+    html += `<button class="${p === pagina ? 'activo' : ''}" data-p="${p}">${p}</button>`;
+  }
+  html += `<button ${pagina === paginas ? 'disabled' : ''} data-p="${pagina+1}">›</button>`;
+  pag.innerHTML = html;
+  pag.querySelectorAll('button[data-p]').forEach(btn => {
+    btn.addEventListener('click', () => { pagina = parseInt(btn.dataset.p); cargar(); });
+  });
+}
+
+/* ─── importar CSV ───────────────────────────────────────── */
+function abrirImport() {
+  csvFile = null;
+  $('input-csv').value = '';
+  $('import-nombre').style.display = 'none';
+  $('import-result').style.display = 'none';
+  $('btn-subir').disabled = true;
+  const label = tipo === 'clientes' ? 'clientes' : 'proveedores';
+  $('import-titulo').textContent = `Importar ${label} — CSV`;
+  $('import-desc').textContent = `Subí un archivo CSV con los datos de ${label}.`;
+  $('modal-import').classList.remove('cm-oculto');
+}
+
+$('import-cerrar').addEventListener('click',   () => $('modal-import').classList.add('cm-oculto'));
+$('import-cancelar').addEventListener('click', () => $('modal-import').classList.add('cm-oculto'));
+$('link-plantilla').addEventListener('click', e => { e.preventDefault(); window.location = `/Logos/api/${tipo}/plantilla-csv`; });
+
+const dropZone = $('drop-zone');
+dropZone.addEventListener('click', () => $('input-csv').click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) setCSV(e.dataTransfer.files[0]);
+});
+$('input-csv').addEventListener('change', () => { if ($('input-csv').files[0]) setCSV($('input-csv').files[0]); });
+
+function setCSV(file) {
+  csvFile = file;
+  $('import-nombre').textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+  $('import-nombre').style.display = '';
+  $('import-result').style.display = 'none';
+  $('btn-subir').disabled = false;
+}
+
+$('btn-subir').addEventListener('click', async () => {
+  if (!csvFile) return;
+  $('btn-subir').disabled = true;
+  $('btn-subir').textContent = 'Importando…';
+
+  const fd = new FormData();
+  fd.append('csv', csvFile);
+  const resp = await fetch(`/Logos/api/${tipo}/importar`, { method: 'POST', body: fd });
+  const data = await resp.json();
+
+  const el = $('import-result');
+  if (!resp.ok) {
+    el.innerHTML = `<span class="err">Error: ${esc(data.error)}</span>`;
+  } else {
+    let html = `<span class="ok">Creados: ${data.creados} · Actualizados: ${data.actualizados}</span>`;
+    if (data.errores?.length) {
+      html += `<div class="errores-lista">${data.errores.map(e => esc(e)).join('<br>')}</div>`;
+    }
+    el.innerHTML = html;
+    if (!data.errores?.length) cargar();
+  }
+  el.style.display = '';
+  $('btn-subir').disabled = false;
+  $('btn-subir').textContent = 'Subir e importar';
+});
+
+/* ─── helpers ────────────────────────────────────────────── */
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ─── boot ───────────────────────────────────────────────── */
+renderCabecera();
+$('btn-importar').style.display = '';
+cargar();
+</script>
+
+<script>
+window.TOUR_PAGE_KEY = 'contactos';
+window.TOUR_STEPS = [
+
+  /* 1 — Intro */
+  { el: null,
+    title: 'Módulo de Contactos',
+    body: 'Acá gestionás todos tus clientes y proveedores. Podés buscarlos, editarlos, importarlos en masa y crear nuevos desde un mismo lugar.' },
+
+  /* 2 — Tabs clientes / proveedores */
+  { el: '.tab-grupo',
+    title: 'Clientes y Proveedores',
+    body: 'Dos solapas para alternar entre ambas listas. El sistema usa la misma interfaz para clientes y proveedores; solo cambian algunos campos.' },
+
+  /* 3 — Buscador */
+  { el: '#buscador',
+    title: 'Búsqueda',
+    body: 'Buscá por nombre, CUIT o email. Los resultados se filtran en tiempo real mientras escribís, sin necesidad de confirmar.' },
+
+  /* 4 — Filtro de estado */
+  { el: '#filtro-activo',
+    title: 'Filtro de estado',
+    body: 'Mostrá solo activos, inactivos o todos. Nunca se eliminan registros con historial; en su lugar se marcan como inactivos.' },
+
+  /* 5 — Tabla */
+  { el: '#tabla-contactos',
+    title: 'Lista de contactos',
+    body: 'Cada fila muestra nombre, CUIT, condición IVA, teléfono, estado de cuenta corriente, límite de crédito, lista de precios y estado. Hacé click en una fila para abrir la ficha.' },
+
+  /* 6 — Paginación */
+  { el: '#paginacion',
+    title: 'Paginación',
+    body: 'Con más de 50 contactos la lista se divide en páginas. Navegá entre ellas o ajustá el buscador para reducir resultados.' },
+
+  /* 7 — Abrir ficha (click primera fila) */
+  { el: '#cm-overlay .cm-modal',
+    pad: 0,
+    title: 'Ficha de contacto',
+    body: 'La ficha tiene dos columnas: datos de contacto a la izquierda y configuración comercial a la derecha. Se abre al hacer click en cualquier fila.',
+    onEnter: async ({ delay }) => {
+      const tr = document.querySelector('#tbody-contactos tr[data-id]');
+      if (tr) tr.click();
+      await delay(450);
+    } },
+
+  /* 8 — Columna izquierda: datos */
+  { el: '#cm-overlay .cm-col:not(.cm-col-right)',
+    title: 'Datos de contacto',
+    body: 'Nombre, CUIT, condición IVA, email, teléfono, domicilio, localidad, provincia y observaciones.' },
+
+  /* 9 — Columna derecha: CC + comercial */
+  { el: '#cm-overlay .cm-col-right',
+    title: 'Cuenta corriente y configuración',
+    body: '<strong>CC</strong>: habilitá cuenta corriente y definí el límite de crédito. <strong>Configuración comercial</strong> (clientes): lista de precios y descuento extra. <strong>Estado</strong>: activo o inactivo.' },
+
+  /* 10 — Botón guardar */
+  { el: '#cm-btn-guardar',
+    title: 'Guardar cambios',
+    body: 'Guardá la ficha. El nombre es obligatorio; el resto de los campos son opcionales. Los cambios se reflejan de inmediato en la lista.' },
+
+  /* 11 — Importar CSV */
+  { el: '#btn-importar',
+    title: 'Importar CSV',
+    body: 'Importá muchos contactos de una vez desde un archivo CSV. Descargá la plantilla, completala y subila. Si ya existe el CUIT, el registro se actualiza en lugar de duplicarse.',
+    onEnter: async ({ delay }) => {
+      document.getElementById('cm-btn-cancelar')?.click();
+      await delay(200);
+    } },
+
+  /* 12 — Nuevo contacto */
+  { el: '#btn-nuevo',
+    title: 'Nuevo contacto',
+    body: 'Creá un nuevo cliente o proveedor desde acá. La ficha es la misma que al editar, con todos los campos en blanco.' },
+
+  /* 13 — Solapa Proveedores */
+  { el: 'button[data-tipo="proveedores"]',
+    title: 'Cambiar a Proveedores',
+    body: 'Los mismos filtros e importación aplican para proveedores. La columna "Dto extra" (clientes) se reemplaza por "Plazo de pago".',
+    onEnter: async ({ delay }) => {
+      document.querySelector('button[data-tipo="proveedores"]')?.click();
+      await delay(600);
+    } },
+
+  /* 14 — Fin: highlight Productos en nav */
+  { el: 'a[href="/Logos/pos/productos.html"]',
+    title: 'Productos',
+    body: 'El próximo módulo es <strong>Productos</strong>, donde gestionás el catálogo, precios y stock. ¡Eso es todo para Contactos!' },
+];
+</script>
+</body>
+</html>

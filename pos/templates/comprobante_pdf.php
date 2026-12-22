@@ -38,32 +38,78 @@ if (!function_exists('cp_iva_pct')) {
     }
 }
 
-$tipo          = $venta['tipo_comprobante'] ?? 'REMITO';
-$esFacturaA    = $tipo === 'FC A-ELECT';
-$esFacturaB    = $tipo === 'FC B-ELECT';
-$esAfip        = $esFacturaA || $esFacturaB;
-$tieneCae      = !empty($venta['cae']);
+$tipo       = $venta['tipo_comprobante'] ?? 'REMITO';
+$esFacturaA = $tipo === 'FC A-ELECT';
+$esFacturaB = $tipo === 'FC B-ELECT';
+$esFacturaC = $tipo === 'FC C-ELECT';
+$esNc       = in_array($tipo, ['NC A-ELECT', 'NC B-ELECT', 'NC C-ELECT'], true);
+$esAfip     = $esFacturaA || $esFacturaB || $esFacturaC || $esNc;
+$tieneCae   = !empty($venta['cae']);
 
-$docTipo = match ($tipo) {
-    'FC A-ELECT', 'FC B-ELECT' => 'Factura',
-    'PRESUPUESTO'              => 'Presupuesto',
-    default                    => 'Remito',
+$docTipo = match (true) {
+    $esFacturaA || $esFacturaB || $esFacturaC => 'Factura',
+    $esNc                                     => 'Nota de Crédito',
+    $tipo === 'PRESUPUESTO'                   => 'Presupuesto',
+    default                                   => 'Remito',
 };
-$letra    = $esFacturaA ? 'A' : ($esFacturaB ? 'B' : null);
-$letraCod = $esFacturaA ? '001' : ($esFacturaB ? '006' : null);
+$letra = match ($tipo) {
+    'FC A-ELECT', 'NC A-ELECT' => 'A',
+    'FC B-ELECT', 'NC B-ELECT' => 'B',
+    'FC C-ELECT', 'NC C-ELECT' => 'C',
+    default                    => null,
+};
+$letraCod = match ($tipo) {
+    'FC A-ELECT' => '001',
+    'NC A-ELECT' => '003',
+    'FC B-ELECT' => '006',
+    'NC B-ELECT' => '008',
+    'FC C-ELECT' => '011',
+    'NC C-ELECT' => '013',
+    default      => null,
+};
 
-$logo = str_replace('\\', '/', realpath(__DIR__ . '/../../logo_background.png'));
+require_once __DIR__ . '/../../api/helpers/Configuracion.php';
+$logo = str_replace('\\', '/', realpath(Configuracion::rutaLogo()));
 
 $subtotalProductosGross = 0.0;
 foreach ($venta['items'] as $it) { $subtotalProductosGross += $it['subtotal']; }
+
+// Remito: si se pidió ocultar descuentos al generar ESTE documento
+// (elegido recién al imprimir/descargar/mandar por mail — no al cargar el
+// ítem en el POS, ver caso real 20/08/2026), cualquier ítem con descuento
+// se imprime con su precio ORIGINAL (sin descuento) y la diferencia se
+// suma al total impreso, para que el remito no deje ningún rastro del
+// descuento real. La venta real (lo efectivamente cobrado, guardado en la
+// base) no se toca — esto es solo cómo se ve ESTE documento puntual.
+// Nunca aplica a Factura/NC: ahí el monto tiene que coincidir siempre con
+// lo declarado a ARCA, la opción de ocultar ni se ofrece para esos tipos.
+$ocultarEnEsteDoc = $tipo === 'REMITO' && !empty($ocultarDescuentos);
+$deltaOcultoRemito = 0.0;
+foreach ($venta['items'] as &$it) {
+    $oculto = $ocultarEnEsteDoc && !empty($it['ajuste_desc']) && $it['precio_original'] !== null;
+    if ($oculto) {
+        $subtotalMostrar = $it['precio_original'] * $it['cantidad'];
+        $deltaOcultoRemito += $subtotalMostrar - $it['subtotal'];
+        $it['precio_unitario_mostrar'] = $it['precio_original'];
+        $it['subtotal_mostrar']        = $subtotalMostrar;
+    } else {
+        $it['precio_unitario_mostrar'] = $it['precio_unitario'];
+        $it['subtotal_mostrar']        = $it['subtotal'];
+    }
+}
+unset($it);
+
+$subtotalProductosGross += $deltaOcultoRemito;
 $envioGross = $venta['envio_precio'] ?? 0.0;
-$totalGross = $venta['total'];
+$totalGross = $venta['total'] + $deltaOcultoRemito;
 
 $mostrarColDesc = false;
-foreach ($venta['items'] as $it) {
-    if (!empty($it['ajuste_desc']) && !empty($it['ajuste_visible']) && $it['precio_original'] !== null) {
-        $mostrarColDesc = true;
-        break;
+if (!$ocultarEnEsteDoc) {
+    foreach ($venta['items'] as $it) {
+        if (!empty($it['ajuste_desc']) && $it['precio_original'] !== null) {
+            $mostrarColDesc = true;
+            break;
+        }
     }
 }
 
@@ -80,7 +126,16 @@ if ($esFacturaA) {
 
 $tieneEntregaOrigen = !empty($venta['envio_direccion']) || !empty($venta['observaciones']);
 
-$margenInferior = $tieneCae ? '72mm' : '42mm';
+$tieneQrMp = !empty($venta['mp_qr_data_uri']);
+if ($tieneCae && $tieneQrMp) {
+    $margenInferior = '84mm';
+} elseif ($tieneCae) {
+    $margenInferior = '72mm';
+} elseif ($tieneQrMp) {
+    $margenInferior = '56mm';
+} else {
+    $margenInferior = '42mm';
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -125,13 +180,30 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
 
   td.cab-letra { width:16mm; text-align:center; vertical-align:top; padding-top:2px; }
   .letra-box {
+    /* Centrado con line-height==height (intento anterior, caso real
+       15/08/2026) no alcanza: eso centra la LÍNEA, no el glifo — una
+       mayúscula sola (sin descendentes tipo "g"/"y") ocupa menos alto real
+       que el que el line-height reserva por abajo, así que visualmente
+       queda corrida hacia arriba (confirmado con captura real 15/08/2026,
+       la letra seguía desplazada arriba-izquierda incluso con
+       box-sizing:content-box). display:table + table-cell/vertical-align
+       es la técnica que Dompdf soporta de forma madura (calca layout de
+       tablas HTML, mucho más probado que su soporte de flexbox) y centra
+       de verdad según el contenido real, sin depender de métricas de
+       fuente. */
+    box-sizing: border-box;
+    display: table;
     border:1.4px solid #111;
     width:13mm; height:13mm;
     margin:0 auto;
+  }
+  .letra-box-txt {
+    display: table-cell;
+    width:13mm; height:13mm;
+    text-align:center;
+    vertical-align:middle;
     font-size:22px;
     font-weight:700;
-    text-align:center;
-    line-height:13mm;
   }
   .letra-cod { font-size:8.5px; margin-top:1px; }
 
@@ -178,6 +250,12 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
   .qr-box img { width:22mm; height:22mm; }
   .cae-info { font-size:10px; color:#333; text-align:right; }
   .cae-info .cae-num { font-weight:700; font-size:13px; color:#111; }
+
+  .mp-qr-box { text-align:center; }
+  .mp-qr-box img { width:30mm; height:30mm; display:block; margin:0 auto 2px; }
+  .mp-qr-label { font-size:8.5px; color:#009EE3; font-weight:700; letter-spacing:.01em; }
+  table.footer-layout { width:100%; border-collapse:collapse; }
+  table.footer-layout td { vertical-align:bottom; padding:0; }
 </style>
 </head>
 <body>
@@ -190,6 +268,10 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
       <img src="<?= cp_esc($logo) ?>" alt="">
       <div class="cab-empresa">
         <strong><?= cp_esc($config['razon_social']) ?></strong>
+        <?php // Multisucursal: nombre de fantasía de la sucursal (o el de la empresa). Modo apagado: no se agrega nada.
+        if (!empty($config['sucursal_id']) && !empty($config['nombre_fantasia']) && $config['nombre_fantasia'] !== $config['razon_social']): ?>
+        <?= cp_esc($config['nombre_fantasia']) ?><br>
+        <?php endif; ?>
         CUIT: <?= cp_esc(cp_cuit($config['cuit'])) ?> — <?= cp_esc($config['condicion_iva']) ?><br>
         <?= cp_esc($config['domicilio']) ?><br>
         IIBB: <?= cp_esc($config['iibb']) ?> — Tel: <?= cp_esc($config['telefono']) ?><br>
@@ -198,14 +280,25 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
     </td>
     <td class="cab-letra">
       <?php if ($letra): ?>
-        <div class="letra-box"><?= cp_esc($letra) ?></div>
+        <div class="letra-box"><span class="letra-box-txt"><?= cp_esc($letra) ?></span></div>
         <div class="letra-cod">COD. <?= cp_esc($letraCod) ?></div>
       <?php endif; ?>
     </td>
     <td class="cab-doc">
       <div class="doc-tipo"><?= cp_esc($docTipo) ?></div>
       <div class="doc-box">
-        <div class="num">N° <?= cp_esc(sprintf('%04d', (int)$config['punto_venta'])) ?>-<?= cp_esc($venta['numero']) ?></div>
+        <?php
+        // Factura electrónica autorizada: el número oficial es el que asignó
+        // AFIP (numero_afip), no el correlativo interno del sistema.
+        $numeroImpreso = !empty($venta['numero_afip'])
+            ? sprintf('%08d', (int)$venta['numero_afip'])
+            : $venta['numero'];
+        ?>
+        <?php if (empty($venta['numero_afip']) && !empty($venta['numero_es_interno'])): ?>
+        <div class="num">N° <?= cp_esc($venta['numero']) ?></div>
+        <?php else: ?>
+        <div class="num">N° <?= cp_esc(sprintf('%04d', (int)$config['punto_venta'])) ?>-<?= cp_esc($numeroImpreso) ?></div>
+        <?php endif; ?>
         <div><span class="lbl">Fecha:</span> <?= cp_fecha($venta['fecha']) ?></div>
       </div>
     </td>
@@ -269,33 +362,63 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
   </thead>
   <tbody>
     <?php foreach ($venta['items'] as $it): ?>
-      <?php $tieneAjuste = !empty($it['ajuste_desc']) && !empty($it['ajuste_visible']) && $it['precio_original'] !== null; ?>
+      <?php $tieneAjuste = !$ocultarEnEsteDoc && !empty($it['ajuste_desc']) && $it['precio_original'] !== null; ?>
       <tr>
         <td><?= cp_esc($it['codigo'] ?? '') ?></td>
         <td><?= cp_esc($it['nombre'] ?? '') ?></td>
         <td class="r"><?= cp_cantidad($it['cantidad']) ?></td>
-        <td class="r"><?= cp_fmt($it['precio_unitario']) ?></td>
+        <td class="r"><?= cp_fmt($it['precio_unitario_mostrar']) ?></td>
         <?php if ($mostrarColDesc): ?>
           <td class="r"><?= $tieneAjuste ? cp_esc($it['ajuste_desc']) : '—' ?></td>
         <?php endif; ?>
-        <td class="r"><?= cp_fmt($it['subtotal']) ?></td>
+        <td class="r"><?= cp_fmt($it['subtotal_mostrar']) ?></td>
       </tr>
     <?php endforeach; ?>
   </tbody>
 </table>
 
 <div class="hoja-footer">
-  <table class="tot">
-    <?php if ($esFacturaA): ?>
-      <tr><td>Subtotal productos</td><td class="r"><?= cp_fmt($subtotalProdNeto) ?></td></tr>
-      <?php if ($envioGross > 0): ?><tr><td>Envío</td><td class="r"><?= cp_fmt($envioNeto) ?></td></tr><?php endif; ?>
-      <tr><td>IVA <?= cp_esc(cp_iva_pct((float)$config['iva_porcentaje'])) ?>%</td><td class="r"><?= cp_fmt($iva) ?></td></tr>
-      <tr class="final"><td>TOTAL</td><td class="r"><?= cp_fmt($totalGross) ?></td></tr>
-    <?php else: ?>
-      <tr><td>Subtotal productos</td><td class="r"><?= cp_fmt($subtotalProductosGross) ?></td></tr>
-      <?php if ($envioGross > 0): ?><tr><td>Envío</td><td class="r"><?= cp_fmt($envioGross) ?></td></tr><?php endif; ?>
-      <tr class="final"><td>TOTAL</td><td class="r"><?= cp_fmt($totalGross) ?></td></tr>
-    <?php endif; ?>
+  <table class="footer-layout">
+    <tr>
+      <td>
+        <?php if ($tieneQrMp): ?>
+          <div class="mp-qr-box">
+            <img src="<?= cp_esc($venta['mp_qr_data_uri']) ?>" alt="QR MercadoPago">
+            <div class="mp-qr-label">Pagar con MercadoPago</div>
+          </div>
+        <?php endif; ?>
+      </td>
+      <td style="width:72mm; vertical-align:top;">
+        <table class="tot" style="margin:0; width:100%;">
+          <?php
+            $enviosDetalle = !empty($venta['envios_detalle']) && count($venta['envios_detalle']) > 1
+                             ? $venta['envios_detalle'] : null;
+          ?>
+          <?php if ($esFacturaA): ?>
+            <tr><td>Subtotal productos</td><td class="r"><?= cp_fmt($subtotalProdNeto) ?></td></tr>
+            <?php if ($enviosDetalle): ?>
+              <?php foreach ($enviosDetalle as $env): ?>
+                <tr><td>Envío <?= cp_esc($env['fecha_corta']) ?></td><td class="r"><?= cp_fmt((float)$env['precio']) ?></td></tr>
+              <?php endforeach; ?>
+            <?php elseif ($envioGross > 0): ?>
+              <tr><td>Envío</td><td class="r"><?= cp_fmt($envioNeto) ?></td></tr>
+            <?php endif; ?>
+            <tr><td>IVA <?= cp_esc(cp_iva_pct((float)$config['iva_porcentaje'])) ?>%</td><td class="r"><?= cp_fmt($iva) ?></td></tr>
+            <tr class="final"><td>TOTAL</td><td class="r"><?= cp_fmt($totalGross) ?></td></tr>
+          <?php else: ?>
+            <tr><td>Subtotal productos</td><td class="r"><?= cp_fmt($subtotalProductosGross) ?></td></tr>
+            <?php if ($enviosDetalle): ?>
+              <?php foreach ($enviosDetalle as $env): ?>
+                <tr><td>Envío <?= cp_esc($env['fecha_corta']) ?></td><td class="r"><?= cp_fmt((float)$env['precio']) ?></td></tr>
+              <?php endforeach; ?>
+            <?php elseif ($envioGross > 0): ?>
+              <tr><td>Envío</td><td class="r"><?= cp_fmt($envioGross) ?></td></tr>
+            <?php endif; ?>
+            <tr class="final"><td>TOTAL</td><td class="r"><?= cp_fmt($totalGross) ?></td></tr>
+          <?php endif; ?>
+        </table>
+      </td>
+    </tr>
   </table>
 
   <?php if ($tieneCae): ?>
@@ -309,6 +432,9 @@ $margenInferior = $tieneCae ? '72mm' : '42mm';
         <td></td>
         <td class="cae-info">
           <div class="cae-num">CAE: <?= cp_esc($venta['cae']) ?></div>
+          <?php if (!empty($venta['cae_vencimiento'])): ?>
+            <div>Vto. CAE: <?= cp_fecha($venta['cae_vencimiento']) ?></div>
+          <?php endif; ?>
         </td>
       </tr>
     </table>

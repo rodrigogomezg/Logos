@@ -2,89 +2,193 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/Logos/logos_logo.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logos — Configuración inicial</title>
+<script src="config.js"></script>
+<script src="helpers.js"></script>
 <link rel="stylesheet" href="pos-base.css">
 <style>
-  body { background:#1A1A1A; align-items:center; justify-content:center; padding:24px; }
-  .install-box { width:560px; max-width:100%; display:flex; flex-direction:column; align-items:center; gap:24px; }
-  .install-box > img { height:44px; }
+  body { background: var(--neo-bg); align-items: center; justify-content: center; padding: 24px; }
 
-  .pasos-ind { display:flex; gap:6px; width:100%; }
-  .paso-pill { flex:1; height:4px; border-radius:3px; background:rgba(255,255,255,.12); }
-  .paso-pill.activo { background:var(--azul); }
-  .paso-pill.hecho  { background:rgba(255,255,255,.4); }
+  /* Caso real (12/08/2026): con "max-height: calc(100vh - 48px)" en .panel
+     nada más, el cálculo solo restaba el padding del body (24+24) — nunca
+     el alto del logo + indicador de pasos + gaps que van ARRIBA del panel
+     dentro de .install-box. En pasos con mucho contenido (ej. AFIP) la caja
+     entera terminaba más alta que el viewport, y como body la centra como
+     un solo bloque (align-items/justify-content:center + overflow:hidden),
+     el sobrante se repartía mitad arriba/mitad abajo — empujando el logo
+     por ENCIMA del viewport, invisible. Fix: .install-box pasa a ser el que
+     limita su propio alto a la pantalla (con su propio overflow:hidden), y
+     .panel es un hijo flex:1 con min-height:0 (clave — sin esto un flex
+     item no se achica por debajo de su contenido) que absorbe el espacio
+     sobrante y scrollea internamente. Logo e indicador, al ser hermanos con
+     flex-shrink:0, quedan siempre fijos y visibles arriba. */
+  .install-box {
+    width: 560px; max-width: 100%; max-height: calc(100vh - 48px);
+    display: flex; flex-direction: column; align-items: center; gap: 24px;
+    overflow: hidden;
+  }
+  .install-box > img { height: 44px; flex-shrink: 0; }
 
-  .panel { width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:28px; display:none; flex-direction:column; gap:16px; }
-  .panel.activo { display:flex; }
+  .pasos-ind { display: flex; gap: 6px; width: 100%; flex-shrink: 0; }
+  .paso-pill { flex: 1; height: 4px; border-radius: var(--neo-r-xs); background: var(--neo-bg-deep); box-shadow: var(--neo-i1); }
+  .paso-pill.activo { background: var(--neo-accent); box-shadow: 0 0 0 2px var(--neo-accent-glow); }
+  .paso-pill.hecho  { background: var(--neo-sd); }
 
-  .titulo { color:rgba(255,255,255,.92); font-size:20px; font-weight:700; letter-spacing:-.2px; }
-  .sub { color:rgba(255,255,255,.5); font-size:14px; line-height:1.5; margin-top:-8px; }
-  .badge-opcional { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; background:rgba(255,255,255,.1); color:rgba(255,255,255,.5); border-radius:4px; padding:2px 7px; margin-left:8px; vertical-align:middle; }
+  .panel { width: 100%; flex: 1 1 auto; min-height: 0; background: var(--neo-bg); border-radius: var(--neo-r-xl); box-shadow: var(--neo-e3); padding: 28px; display: none; flex-direction: column; gap: 16px; border: none; overflow-y: auto; }
+  .panel.activo { display: flex; }
+  .panel::-webkit-scrollbar        { width: 8px; }
+  .panel::-webkit-scrollbar-track  { background: var(--neo-bg); }
+  .panel::-webkit-scrollbar-thumb  { background: var(--neo-sd); border-radius: 4px; }
 
-  .modo-row { display:flex; gap:10px; }
-  .modo-btn { flex:1; padding:14px; background:rgba(255,255,255,.05); border:1.5px solid rgba(255,255,255,.15); border-radius:10px; color:rgba(255,255,255,.8); font-size:14px; font-weight:600; cursor:pointer; text-align:left; line-height:1.4; }
-  .modo-btn.activo { border-color:var(--azul); background:rgba(37,99,235,.15); color:white; }
+  .titulo { color: var(--neo-text); font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+  .sub { color: var(--neo-text-2); font-size: 13px; line-height: 1.5; margin-top: -8px; }
+  .badge-opcional { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; background: var(--color-bg-alt); color: var(--neo-text-3); border-radius: var(--neo-r-xs); padding: 2px 7px; margin-left: 8px; vertical-align: middle; }
 
-  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .fg-full { grid-column:1/-1; }
-  .form-group { display:flex; flex-direction:column; gap:5px; }
-  .form-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:rgba(255,255,255,.45); }
-  .form-input { padding:10px 12px; border:1.5px solid rgba(255,255,255,.15); border-radius:8px; font-size:14px; font-family:inherit; outline:none; background:rgba(255,255,255,.06); color:white; }
-  .form-input:focus { border-color:var(--azul); }
-  .form-input::placeholder { color:rgba(255,255,255,.3); }
-  select.form-input option { background:#1e1e1e; color:white; }
-  .form-hint { font-size:11px; color:rgba(255,255,255,.35); line-height:1.4; }
+  .modo-row { display: flex; gap: 10px; }
+  .modo-btn {
+    flex: 1; padding: 14px; border: none; border-radius: var(--neo-r-md);
+    background: var(--neo-bg); color: var(--neo-text); font-size: 13px; font-weight: 600;
+    cursor: pointer; text-align: left; line-height: 1.4;
+    box-shadow: var(--neo-e2); transition: box-shadow var(--neo-t-fast);
+  }
+  .modo-btn.activo { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); color: var(--neo-accent); }
 
-  .btn-row { display:flex; gap:10px; justify-content:flex-end; margin-top:4px; }
-  .btn-pri { padding:11px 22px; background:var(--azul); color:white; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; }
-  .btn-pri:hover:not(:disabled) { background:var(--azul-h); }
-  .btn-pri:disabled { opacity:.45; cursor:not-allowed; }
-  .btn-sec { padding:11px 22px; background:rgba(255,255,255,.08); color:rgba(255,255,255,.8); border:none; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; }
-  .btn-sec:hover { background:rgba(255,255,255,.15); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fg-full { grid-column: 1/-1; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); }
+  .form-input {
+    padding: 10px 12px; border: none; border-radius: var(--neo-r-sm);
+    font-size: 13px; font-family: inherit; outline: none;
+    background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-i1);
+    transition: box-shadow var(--neo-t-fast);
+  }
+  .form-input:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+  .form-input::placeholder { color: var(--neo-text-3); }
+  select.form-input option { background: var(--neo-bg); color: var(--neo-text); }
+  .form-hint { font-size: 11px; color: var(--neo-text-3); line-height: 1.4; }
 
-  .aviso { font-size:14px; border-radius:8px; padding:11px 13px; line-height:1.5; }
-  .aviso.ok   { background:rgba(22,163,74,.15);  color:#86EFAC; border:1px solid rgba(22,163,74,.3); }
-  .aviso.err  { background:rgba(185,28,28,.15);  color:#FCA5A5; border:1px solid rgba(185,28,28,.3); }
-  .aviso.info { background:rgba(59,130,246,.12); color:#93C5FD; border:1px solid rgba(59,130,246,.25); }
+  .btn-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+  .btn-pri { padding: 11px 22px; background: var(--neo-accent); color: white; border: none; border-radius: var(--neo-r-sm); font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 4px 4px 10px var(--neo-accent-glow); }
+  .btn-pri:hover:not(:disabled) { background: var(--neo-accent-h); }
+  .btn-pri:disabled { background: var(--neo-bg-deep); color: var(--neo-text-3); cursor: not-allowed; box-shadow: var(--neo-i1); }
+  .btn-sec { padding: 11px 22px; border: none; border-radius: var(--neo-r-sm); background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-e2); font-size: 13px; font-weight: 600; cursor: pointer; transition: box-shadow var(--neo-t-fast); }
+  .btn-sec:hover { box-shadow: var(--neo-e3); }
 
-  .credenciales { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:8px; padding:14px; font-size:14px; color:white; line-height:1.7; }
-  .credenciales b { color:#FCD34D; }
+  /* Botón "Atrás" persistente — vive fuera de los paneles, arriba de todos
+     ellos, así no hay que repetirlo en cada uno. mostrarPaso() lo muestra/
+     esconde según el paso actual. */
+  #btn-atras { align-self: flex-start; flex-shrink: 0; padding: 6px 4px; border: none; background: none; color: var(--neo-text-3); font-size: 12px; font-weight: 600; cursor: pointer; display: none; }
+  #btn-atras:hover { color: var(--neo-accent); }
 
-  .lista-creados { display:flex; flex-direction:column; gap:8px; }
-  .item-row { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.05); border-radius:8px; padding:9px 12px; font-size:14px; color:white; }
-  .item-row .meta { color:rgba(255,255,255,.4); font-size:11px; text-transform:uppercase; margin-left:auto; }
-  .item-row .del { background:none; border:none; color:rgba(255,255,255,.3); cursor:pointer; font-size:15px; padding:0 2px; margin-left:6px; }
-  .item-row .del:hover { color:#FCA5A5; }
+  .af-clave-extra { font-size: 11px; color: var(--neo-text-3); background: none; border: none; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 6px; }
+  .af-clave-extra:hover { color: var(--neo-accent); }
 
-  .sep { border:none; border-top:1px solid rgba(255,255,255,.08); margin:2px 0; }
+  .aviso { font-size: 13px; border-radius: var(--neo-r-sm); padding: 11px 13px; line-height: 1.5; border: none; box-shadow: var(--neo-e1); }
+  .aviso.ok   { background: rgba(39,174,96,.08);  color: var(--neo-success);  box-shadow: var(--neo-e1), 0 0 0 1px rgba(39,174,96,.25); }
+  .aviso.err  { background: rgba(231,76,60,.08);  color: var(--neo-danger);   box-shadow: var(--neo-e1), 0 0 0 1px rgba(231,76,60,.25); }
+  .aviso.info { background: var(--primary-soft); color: var(--neo-accent);   box-shadow: var(--neo-e1), 0 0 0 1px var(--primary-line); }
 
-  .afip-info { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:14px; font-size:13px; color:rgba(255,255,255,.6); line-height:1.6; }
-  .afip-info ol { margin:8px 0 0 18px; padding:0; }
-  .afip-info li { margin-bottom:4px; }
+  .credenciales { background: var(--neo-bg-deep); border-radius: var(--neo-r-sm); box-shadow: var(--neo-i1); padding: 14px; font-size: 13px; color: var(--neo-text); line-height: 1.7; border: none; }
+  .credenciales b { color: var(--neo-warning); }
+
+  .lista-creados { display: flex; flex-direction: column; gap: 8px; }
+  .item-row { display: flex; align-items: center; gap: 10px; background: var(--neo-bg); border-radius: var(--neo-r-sm); box-shadow: var(--neo-e1); padding: 9px 12px; font-size: 13px; color: var(--neo-text); border: none; }
+  .item-row .meta { color: var(--neo-text-3); font-size: 10px; text-transform: uppercase; margin-left: auto; }
+  .item-row .del { background: none; border: none; color: var(--neo-text-3); cursor: pointer; font-size: 15px; padding: 0 2px; margin-left: 6px; }
+  .item-row .del:hover { color: var(--neo-danger); }
+
+  .sep { border: none; border-top: 1px solid var(--borde); margin: 2px 0; }
+
+  .afip-pasos { display: flex; flex-direction: column; gap: 10px; }
+  .afip-paso { display: flex; gap: 12px; background: var(--neo-bg); border-radius: var(--neo-r-sm); box-shadow: var(--neo-e1); padding: 12px 14px; border: none; }
+  .afip-paso-num { width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft-2); color: var(--neo-accent); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .afip-paso-body { font-size: 12px; color: var(--neo-text-2); line-height: 1.55; }
+  .afip-paso-body strong { color: var(--neo-text); font-weight: 700; display: block; margin-bottom: 2px; }
+  .afip-paso-body code { font-weight: 700; font-size: inherit; font-family: inherit; color: var(--neo-text); }
+  .afip-sep { border: none; border-top: 1px solid var(--borde); margin: 2px 0; }
 
   /* Progreso del commit */
-  .prog-lista { display:flex; flex-direction:column; gap:4px; }
-  .prog-item { display:flex; align-items:center; gap:12px; font-size:14px; color:rgba(255,255,255,.7); padding:5px 0; }
-  .prog-icono { width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; font-weight:700; }
-  .prog-item.esperando .prog-icono { background:rgba(255,255,255,.06); color:rgba(255,255,255,.25); }
-  .prog-item.ejecutando .prog-icono { background:rgba(59,130,246,.2); color:#93C5FD; animation:giro .9s linear infinite; }
-  .prog-item.ok  .prog-icono { background:rgba(22,163,74,.2); color:#86EFAC; }
-  .prog-item.err .prog-icono { background:rgba(185,28,28,.2); color:#FCA5A5; }
-  @keyframes giro { to { transform:rotate(360deg); } }
+  .prog-lista { display: flex; flex-direction: column; gap: 4px; }
+  .prog-item { display: flex; align-items: flex-start; gap: 12px; font-size: 13px; color: var(--neo-text-2); padding: 5px 0; }
+  .prog-icono { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; font-weight: 700; }
+  .prog-txt { display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+  .prog-detalle { font-size: 11px; color: var(--neo-text-3); line-height: 1.4; }
+  .prog-item.esperando .prog-icono { background: var(--neo-bg-deep); color: var(--neo-text-3); box-shadow: var(--neo-i1); }
+  .prog-item.ejecutando .prog-icono { background: var(--primary-soft-2); color: var(--neo-accent); box-shadow: var(--neo-e1); animation: giro .9s linear infinite; }
+  .prog-item.ok  .prog-icono { background: rgba(39,174,96,.12); color: var(--neo-success); box-shadow: var(--neo-e1); }
+  .prog-item.err .prog-icono { background: rgba(231,76,60,.12); color: var(--neo-danger);  box-shadow: var(--neo-e1); }
+  .prog-item.warn .prog-icono { background: rgba(243,156,18,.12); color: var(--neo-warning); box-shadow: var(--neo-e1); }
+  @keyframes giro { to { transform: rotate(360deg); } }
+
+  details.afip-avanzado { font-size: 12px; color: var(--neo-text-2); }
+  details.afip-avanzado summary { cursor: pointer; font-weight: 600; color: var(--neo-text); padding: 4px 0; }
+  details.afip-avanzado[open] summary { margin-bottom: 10px; }
 
   /* Resumen */
-  .resumen-fila { display:flex; align-items:flex-start; gap:8px; font-size:14px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.06); }
-  .resumen-fila:last-child { border:none; }
-  .resumen-lbl { color:rgba(255,255,255,.4); min-width:130px; flex-shrink:0; }
-  .resumen-val { color:rgba(255,255,255,.85); }
-  .resumen-val.dim { color:rgba(255,255,255,.25); font-style:italic; }
+  .resumen-fila { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--borde); }
+  .resumen-fila:last-child { border: none; }
+  .resumen-lbl { color: var(--neo-text-3); min-width: 130px; flex-shrink: 0; }
+  .resumen-val { color: var(--neo-text); }
+  .resumen-val.dim { color: var(--neo-text-3); font-style: italic; }
 </style>
 </head>
 <body>
 <div class="install-box">
-  <img src="/Logos/logo_background.png" alt="Logos" id="wiz-logo">
+  <img src="/Logos/logos_logo.png" alt="Logos" id="wiz-logo">
   <div class="pasos-ind" id="pasos-ind"></div>
+  <button id="btn-atras" type="button">‹ Atrás</button>
+
+  <!-- ── 0. Licencia ──────────────────────────────────────────── -->
+  <div class="panel" id="panel-licencia">
+    <div class="titulo">Activación de licencia</div>
+    <div class="sub">Ingresá el token de licencia que recibiste al contratar Logos. Se requiere conexión a internet para validarlo.</div>
+    <div class="form-group">
+      <label class="form-label">Token de licencia</label>
+      <input class="form-input" id="lc-token" placeholder="Pegá aquí el token" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="lc-resultado"></div>
+    <div class="btn-row" id="lc-btn-validar-row">
+      <button class="btn-pri" id="lc-btn-validar">Validar y continuar</button>
+    </div>
+    <div class="btn-row" id="lc-btn-confirmar-row" style="display:none">
+      <button class="btn-pri" id="lc-btn-confirmar">Confirmar e instalar</button>
+    </div>
+  </div>
+
+  <!-- ── 0.5 Origen: instalación nueva o restaurar backup completo ── -->
+  <div class="panel" id="panel-origen">
+    <div class="titulo">¿Instalación nueva o restaurar backup?</div>
+    <div class="sub">Si venís de otra PC y ya generaste un backup completo desde Configuración → Backup completo, subilo acá para no tener que cargar todo de nuevo.</div>
+    <div class="modo-row">
+      <button class="modo-btn activo" data-origen="nueva">Instalación nueva<br><span style="opacity:.6;font-weight:400">Configurar todo desde cero</span></button>
+      <button class="modo-btn" data-origen="restaurar">Restaurar backup completo<br><span style="opacity:.6;font-weight:400">Subir un .zip generado en otra PC</span></button>
+    </div>
+    <div class="btn-row"><button class="btn-pri" id="or-btn-continuar">Continuar</button></div>
+  </div>
+
+  <!-- ── 0.6 Restaurar backup completo — subir, verificar, preview ── -->
+  <div class="panel" id="panel-restaurar-completo">
+    <div class="titulo">Restaurar backup completo</div>
+    <div class="sub">Subí el archivo .zip generado desde Configuración → Backup completo, en la instalación anterior.</div>
+    <div class="form-group">
+      <label class="form-label">Archivo .zip</label>
+      <input class="form-input" id="rc-archivo" type="file" accept=".zip">
+    </div>
+    <div id="rc-resultado"></div>
+    <div id="rc-preview" style="display:none">
+      <div class="resumen-fila"><span class="resumen-lbl">Empresa</span><span class="resumen-val" id="rc-p-razon"></span></div>
+      <div class="resumen-fila"><span class="resumen-lbl">CUIT</span><span class="resumen-val" id="rc-p-cuit"></span></div>
+      <div class="resumen-fila"><span class="resumen-lbl">Generado</span><span class="resumen-val" id="rc-p-fecha"></span></div>
+      <div class="resumen-fila"><span class="resumen-lbl">Productos / Clientes / Ventas</span><span class="resumen-val" id="rc-p-conteos"></span></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-sec" id="rc-btn-subir">Subir y verificar</button>
+      <button class="btn-pri" id="rc-btn-continuar" style="display:none">Continuar</button>
+    </div>
+  </div>
 
   <!-- ── 1. Conexión ──────────────────────────────────────────── -->
   <div class="panel" id="panel-conexion">
@@ -132,16 +236,16 @@
     <div class="form-grid">
       <div class="form-group fg-full">
         <label class="form-label">Razón social (fiscal)</label>
-        <input class="form-input" id="ng-razon" placeholder="Ej: GOMEZ RODRIGO GABRIEL">
+        <input class="form-input" id="ng-razon" placeholder="...">
       </div>
       <div class="form-group fg-full">
         <label class="form-label">Nombre comercial / fantasía</label>
-        <input class="form-input" id="ng-fantasia" placeholder="Ej: Ferretería Central">
+        <input class="form-input" id="ng-fantasia" placeholder="...">
         <span class="form-hint">Nombre visible en el sistema. Si no tenés nombre de fantasía, dejalo igual a la razón social.</span>
       </div>
       <div class="form-group">
         <label class="form-label">CUIT</label>
-        <input class="form-input" id="ng-cuit" placeholder="20-12345678-9">
+        <input class="form-input" id="ng-cuit" placeholder="...">
       </div>
       <div class="form-group">
         <label class="form-label">Condición IVA</label>
@@ -154,24 +258,19 @@
       </div>
       <div class="form-group fg-full">
         <label class="form-label">Domicilio comercial</label>
-        <input class="form-input" id="ng-domicilio" placeholder="Calle, número, localidad, provincia">
+        <input class="form-input" id="ng-domicilio" placeholder="...">
       </div>
       <div class="form-group">
         <label class="form-label">Ingresos Brutos (IIBB)</label>
-        <input class="form-input" id="ng-iibb" placeholder="Número de inscripción">
+        <input class="form-input" id="ng-iibb" placeholder="...">
       </div>
       <div class="form-group">
         <label class="form-label">Teléfono</label>
-        <input class="form-input" id="ng-telefono" placeholder="11-1234-5678">
+        <input class="form-input" id="ng-telefono" placeholder="...">
       </div>
       <div class="form-group">
         <label class="form-label">Website</label>
-        <input class="form-input" id="ng-website" placeholder="www.miempresa.com.ar">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Punto de venta AFIP</label>
-        <input class="form-input" id="ng-pv" type="number" min="1" max="9999" value="1">
-        <span class="form-hint">Número del PV habilitado en AFIP.</span>
+        <input class="form-input" id="ng-website" placeholder="...">
       </div>
       <div class="form-group">
         <label class="form-label">% IVA por defecto</label>
@@ -189,25 +288,76 @@
 
   <!-- ── 4. AFIP (opcional) ───────────────────────────────────── -->
   <div class="panel" id="panel-afip">
-    <div class="titulo">Certificado AFIP <span class="badge-opcional">Opcional</span></div>
-    <div class="sub">Necesario para emitir Facturas Electrónicas A y B con CAE automático.</div>
-    <div class="afip-info">
-      Para obtener el certificado:
-      <ol>
-        <li>Ingresá al portal de AFIP con clave fiscal nivel 3</li>
-        <li>Ir a <strong>Administrador de Relaciones → Adherir Servicio → wsfe</strong></li>
-        <li>En <strong>Administración de Certificados Digitales</strong>, creá el certificado y descargá el <strong>.p12</strong></li>
-      </ol>
-      Si todavía no lo tenés, hacé clic en <em>Configurar después</em>.
-    </div>
+    <div class="titulo">Facturación electrónica AFIP <span class="badge-opcional">Opcional</span></div>
+    <div class="sub">Necesario para emitir Facturas A y B electrónicas con CAE. Si todavía no hiciste los trámites en AFIP, omitilo y configuralo después.</div>
+
+    <details class="afip-avanzado" id="af-instrucciones">
+      <summary>Ver los pasos en el portal de ARCA (necesario solo la primera vez)</summary>
+      <div class="aviso info" style="margin-top:10px">
+        Necesitás hacer algunos trámites en el portal de ARCA (ex AFIP). Logos te genera la clave y el certificado — no hace falta que sepas nada de eso.
+      </div>
+
+      <div class="afip-pasos" style="margin-top:10px">
+        <div class="afip-paso">
+          <div class="afip-paso-num">1</div>
+          <div class="afip-paso-body">
+            <strong>Tener clave fiscal nivel 3</strong>
+            Necesitás clave fiscal con nivel de seguridad 3 o superior. Si solo tenés nivel 2, solicitá la suba de nivel en cualquier agencia de ARCA o por TAD.
+          </div>
+        </div>
+        <div class="afip-paso">
+          <div class="afip-paso-num">2</div>
+          <div class="afip-paso-body">
+            <strong>Adherir "Administración de Certificados Digitales"</strong>
+            Ingresá con tu CUIT y clave fiscal → <code>Administrador de Relaciones</code> → <code>Adherir Servicio</code> → <code>ARCA</code> → <code>Servicios Interactivos</code> → <code>Administración de Certificados Digitales</code> → confirmá.
+          </div>
+        </div>
+        <div class="afip-paso">
+          <div class="afip-paso-num">3</div>
+          <div class="afip-paso-body">
+            <strong>Generar la clave acá abajo y descargar el CSR</strong>
+            Completá el alias y hacé clic en "Generar clave y CSR" — se descarga un archivo <code>.csr</code>. No hace falta que entiendas qué es, solo guardalo.
+          </div>
+        </div>
+        <div class="afip-paso">
+          <div class="afip-paso-num">4</div>
+          <div class="afip-paso-body">
+            <strong>Subir el CSR a ARCA y volver con el certificado</strong>
+            En ARCA, volvé a <code>Administración de Certificados Digitales</code> → <code>Agregar alias</code> → subí el <code>.csr</code> que descargaste → ARCA te va a dar para descargar el certificado firmado (no es un <code>.p12</code>, es otro tipo de archivo). Volvé acá y subilo abajo.
+          </div>
+        </div>
+        <div class="afip-paso">
+          <div class="afip-paso-num">5</div>
+          <div class="afip-paso-body">
+            <strong>Adherir "Facturación Electrónica"</strong>
+            En ARCA: <code>Adherir Servicio</code> → <code>ARCA</code> → <code>WebServices</code> → <code>Facturación Electrónica</code>. Al confirmar, hacé clic en "BUSCAR" al lado de "Representante" y elegí el alias que creaste en el paso 3 — aunque ya aparezca cargado, si no lo hacés así ARCA rechaza la adhesión.
+          </div>
+        </div>
+        <div class="afip-paso">
+          <div class="afip-paso-num">6</div>
+          <div class="afip-paso-body">
+            <strong>Punto de venta</strong>
+            Una vez que tengas un punto de venta para Web Services creado en ARCA (como sea que se llame el menú en tu caso), Logos lo va a detectar automáticamente al terminar este paso — no hace falta que lo tipees.
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <hr class="afip-sep">
+
     <div class="form-grid">
-      <div class="form-group fg-full">
-        <label class="form-label">Archivo .p12</label>
-        <input class="form-input" id="af-archivo" type="file" accept=".p12,.pfx">
+      <div class="form-group">
+        <label class="form-label">Razón social</label>
+        <input class="form-input" id="af-razon" disabled>
       </div>
       <div class="form-group">
-        <label class="form-label">Contraseña del certificado</label>
-        <input class="form-input" id="af-pass" type="password" placeholder="Contraseña del .p12">
+        <label class="form-label">CUIT</label>
+        <input class="form-input" id="af-cuit" disabled>
+      </div>
+      <div class="form-group fg-full">
+        <label class="form-label">Alias del certificado</label>
+        <input class="form-input" id="af-alias" placeholder="Ej: LogosPOS">
+        <span class="form-hint">Es el nombre que vas a usar en ARCA al hacer "Agregar alias". Podés dejarlo así.</span>
       </div>
       <div class="form-group">
         <label class="form-label">Entorno AFIP</label>
@@ -215,8 +365,45 @@
           <option value="homologacion">Homologación (pruebas)</option>
           <option value="produccion">Producción</option>
         </select>
+        <span class="form-hint">Usá Homologación para probar que todo funciona antes de pasar a Producción.</span>
       </div>
     </div>
+    <div class="btn-row">
+      <button class="btn-pri" id="af-btn-generar-csr">Generar clave y CSR</button>
+    </div>
+    <div id="af-resultado-csr"></div>
+    <button type="button" class="af-clave-extra" id="af-btn-descargar-clave" style="display:none">
+      Descargar también la clave privada (opcional — para reusar este mismo certificado en otra instalación sin repetir los pasos de ARCA)
+    </button>
+
+    <div id="af-sec-subir" style="display:none">
+      <div class="form-group fg-full">
+        <label class="form-label">Certificado firmado (descargado de ARCA)</label>
+        <input class="form-input" id="af-cert-firmado" type="file" accept=".pem,.crt,.cer,.txt">
+      </div>
+    </div>
+
+    <details class="afip-avanzado">
+      <summary>Ya tengo un archivo .p12 armado (opción avanzada)</summary>
+      <div class="form-grid" style="margin-top:10px">
+        <div class="form-group fg-full">
+          <label class="form-label">Archivo .p12</label>
+          <input class="form-input" id="af-archivo" type="file" accept=".p12,.pfx">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contraseña del certificado</label>
+          <input class="form-input" id="af-pass" type="password" placeholder="Contraseña del .p12" autocomplete="new-password">
+        </div>
+      </div>
+    </details>
+
+    <div class="form-group" style="margin-top:4px">
+      <label class="form-label">Punto de venta AFIP</label>
+      <input class="form-input" id="af-pv" type="number" min="1" max="9999" value="1">
+      <span class="form-hint">Se detecta automáticamente al finalizar. Si falla, se usa el número que pongas acá.</span>
+    </div>
+
+    <div id="af-resultado"></div>
     <div class="btn-row">
       <button class="btn-sec" id="af-btn-omitir">Configurar después</button>
       <button class="btn-pri" id="af-btn-siguiente">Guardar y continuar</button>
@@ -316,6 +503,27 @@
     </div>
   </div>
 
+  <!-- ── 9.5 Otras sucursales (solo si la licencia habilita 2 o más) ── -->
+  <div class="panel" id="panel-sucursales">
+    <div class="titulo">Otras sucursales <span class="badge-opcional">Opcional</span></div>
+    <div class="sub" id="sc-sub"></div>
+    <div class="lista-creados" id="sc-lista"></div>
+    <hr class="sep" id="sc-sep" style="display:none">
+    <div class="form-grid">
+      <div class="form-group fg-full"><label class="form-label">Nombre de la sucursal</label><input class="form-input" id="sc-nombre" placeholder="Ej: Sucursal Centro"></div>
+      <div class="form-group fg-full">
+        <label class="form-label">Token de la licencia de esa sucursal</label>
+        <input class="form-input" id="sc-token" autocomplete="off" spellcheck="false">
+        <span class="form-hint">Cada sucursal tiene su propio token (te lo da soporte). Se crea con una caja y un depósito propios.</span>
+      </div>
+    </div>
+    <div id="sc-resultado"></div>
+    <div class="btn-row">
+      <button class="btn-sec" id="sc-btn-agregar">Agregar sucursal</button>
+      <button class="btn-pri" id="sc-btn-continuar">Continuar</button>
+    </div>
+  </div>
+
   <!-- ── 10. Resumen + commit ─────────────────────────────────── -->
   <div class="panel" id="panel-listo">
     <div class="titulo" id="ls-titulo">Revisá y confirmá</div>
@@ -352,14 +560,20 @@ function aviso(el, msg, tipo) { el.innerHTML = msg ? `<div class="aviso ${tipo}"
 
 // ── Datos del wizard — todo en memoria hasta el commit final ──────
 const wiz = {
+  origen:          'nueva', // 'nueva' | 'restaurar' — elegido en panel-origen
+  restaurarToken:  null,    // token devuelto por completo-subir, usado en completo-aplicar
   admin:    null,   // { nombre, pin }
   negocio:  null,   // { razon_social, cuit, ... }
-  afip:     null,   // { archivo: File, pass, entorno } o null si se omite
+  afip:     null,   // { certPemFile: File, key, entorno, punto_venta } (CSR) o
+                     // { archivo: File, pass, entorno, punto_venta } (.p12 manual) o
+                     // { punto_venta } (sin certificado) o null si se omite
   logo:     null,   // { archivo: File } o null si se omite
   impresora: null,  // 'Nombre impresora' o null
   carpetas: null,   // { comprobantes, backups } o null
   usuarios: [],     // [{ nombre, pin, rol }, ...]
   cajas:    [],     // [{ nombre, tipo }, ...]
+  sucHabilitadas: null, // sucursales que habilita la licencia (lo informa el Hub)
+  sucursales: [],   // otras sucursales: [{ nombre, token }, ...]
 };
 
 // ── Advertir si el usuario intenta salir a mitad del wizard ───────
@@ -383,14 +597,183 @@ function mostrarPaso() {
   $('panel-' + pasos[pasoIdx]).classList.add('activo');
   renderIndicador();
   onEnterPaso(pasos[pasoIdx]);
+  // "Atrás" no tiene sentido en el primer paso, ni una vez que arrancó el
+  // commit final (ejecutarCommit() lo esconde a mano en ese momento — acá
+  // solo cubre el caso de cambiar de paso normalmente).
+  $('btn-atras').style.display = pasoIdx > 0 ? 'block' : 'none';
 }
 
 function siguiente() { if (pasoIdx < pasos.length - 1) { pasoIdx++; mostrarPaso(); } }
+// Vuelve al paso anterior preservando todo lo ya cargado en `wiz` — nada de
+// esto tiene efectos secundarios remotos salvo "conexion" (probar/crear la
+// base, idempotente: CREATE TABLE IF NOT EXISTS) y "licencia" (el token ya
+// validado no se vuelve a mandar al Hub solo por reabrir el panel, ver
+// lcTokenValidado más abajo). Corrige el problema real: si el usuario comete
+// un error en un paso posterior (ej. AFIP) después de haber validado el
+// token de licencia, hoy la única forma de corregirlo es cerrar la app —
+// y el Hub no siempre vuelve a aceptar el mismo token en un segundo intento.
+function anterior() { if (pasoIdx > 0) { pasoIdx--; mostrarPaso(); } }
+$('btn-atras').addEventListener('click', anterior);
 
 function onEnterPaso(paso) {
+  if (paso === 'sucursales') renderSucursalesWiz();
+  if (paso === 'afip') {
+    $('af-razon').value = wiz.negocio?.razon_social || '';
+    $('af-cuit').value  = wiz.negocio?.cuit || '';
+    if (!$('af-alias').value) $('af-alias').value = wiz.negocio?.nombre_fantasia || '';
+  }
   if (paso === 'impresora') cargarImpresoras();
   if (paso === 'listo')     renderResumen();
 }
+
+// ── Paso 0: Licencia — validar token contra el Hub antes de instalar ─
+let lcTokenValidado = null;
+
+// window.logos existe solo bajo Electron; window.__TAURI__ (con
+// withGlobalTauri:true en tauri.conf.json) es el equivalente bajo Tauri.
+// En un navegador puro (dev) ninguno existe, queda '' — no bloquea nada,
+// solo hace que el Hub reciba version_app vacío.
+async function obtenerVersionApp() {
+  try {
+    if (window.logos?.getAppVersion) return await window.logos.getAppVersion();
+    if (window.__TAURI__?.app?.getVersion) return await window.__TAURI__.app.getVersion();
+  } catch { /* sin versión disponible, no es bloqueante */ }
+  return '';
+}
+
+async function validarToken() {
+  const token = $('lc-token').value.trim();
+  if (!token) { aviso($('lc-resultado'), 'Pegá el token de licencia', 'err'); return; }
+
+  const btnV = $('lc-btn-validar');
+  btnV.disabled = true;
+  btnV.textContent = 'Validando…';
+  $('lc-token').disabled = true;
+  $('lc-btn-confirmar-row').style.display = 'none';
+  aviso($('lc-resultado'), '', '');
+
+  try {
+    const version = await obtenerVersionApp();
+
+    const r = await fetch(`${API}/licencia/verificar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, version_app: version }),
+    });
+    const d = await r.json();
+
+    if (d.verificacion_ok) {
+      lcTokenValidado = token;
+      wiz.sucHabilitadas = Number.isInteger(d.sucursales_habilitadas) ? d.sucursales_habilitadas : null;
+      const multi = (wiz.sucHabilitadas ?? 0) >= 2
+        ? `<br><span style="opacity:.8">Tu licencia habilita ${wiz.sucHabilitadas} sucursales.</span>` : '';
+      $('lc-resultado').innerHTML =
+        `<div class="aviso ok"><strong>${esc(d.cliente_nombre ?? '')}</strong><br>` +
+        `<span style="opacity:.8">${esc(d.sucursal_nombre ?? '')}</span>${multi}</div>`;
+      $('lc-btn-validar-row').style.display = 'none';
+      $('lc-btn-confirmar-row').style.display = 'flex';
+    } else {
+      lcTokenValidado = null;
+      const msg = d.motivo_fallo === 'token_invalido'
+        ? 'Token inválido. Verificá que lo copiaste completo y sin espacios.'
+        : 'No se pudo conectar a internet para validar la licencia. Este paso requiere conexión — probá de nuevo cuando tengas internet disponible.';
+      aviso($('lc-resultado'), msg, 'err');
+      btnV.disabled = false;
+      btnV.textContent = 'Validar y continuar';
+      $('lc-token').disabled = false;
+    }
+  } catch {
+    lcTokenValidado = null;
+    aviso($('lc-resultado'), 'No se pudo conectar al servidor local. Intentá de nuevo.', 'err');
+    btnV.disabled = false;
+    btnV.textContent = 'Validar y continuar';
+    $('lc-token').disabled = false;
+  }
+}
+
+async function confirmarToken() {
+  if (!lcTokenValidado) return;
+  const btn = $('lc-btn-confirmar');
+  btn.disabled = true;
+  // El guardado real ya ocurrió en el backend cuando validarToken() llamó
+  // a /licencia/verificar con éxito (LicenciaController lo persiste en
+  // licencia_estado.token) — no hace falta ningún guardado local acá.
+  siguiente();
+}
+
+$('lc-btn-validar').addEventListener('click', validarToken);
+$('lc-btn-confirmar').addEventListener('click', confirmarToken);
+
+// ── Paso 0.5: Origen — instalación nueva o restaurar backup completo ─
+document.querySelectorAll('#panel-origen .modo-btn').forEach(b => b.addEventListener('click', () => {
+  wiz.origen = b.dataset.origen;
+  document.querySelectorAll('#panel-origen .modo-btn').forEach(x => x.classList.toggle('activo', x === b));
+}));
+
+$('or-btn-continuar').addEventListener('click', async () => {
+  // Si el usuario ya había avanzado una vez, volvió a "Atrás" y cambió de
+  // opción, descartar los pasos que se habían agregado la vez anterior
+  // (si no, se acumulan duplicados en el array).
+  pasos.length = pasoIdx + 1;
+
+  if (wiz.origen === 'restaurar') {
+    pasos.push('restaurar-completo', 'conexion');
+    // Restaurar completo siempre crea la base LOCAL (equivalente a modo
+    // servidor) — no tiene sentido restaurarlo contra un servidor remoto
+    // que ya tiene su propia base. Se oculta el selector y se fuerza el
+    // modo, preservando la posibilidad de volver atrás y elegir "nueva".
+    document.querySelector('#panel-conexion .modo-row').style.display = 'none';
+    modoConexion = 'servidor';
+    $('cx-host').value = '127.0.0.1'; $('cx-user').value = 'root';
+  } else {
+    // Mismo criterio que ya usaba init(): si la base ya está conectada pero
+    // falta admin/negocio (instalación a medio terminar), no hace falta
+    // volver a pasar por "conexion".
+    let estado;
+    try { estado = await fetch(`${API}/instalacion/estado`).then(r => r.json()); } catch { estado = { requiere_conexion: true }; }
+    if (estado.requiere_conexion || estado.requiere_schema) pasos.push('conexion');
+    pasos.push('admin', 'negocio', 'afip', 'logo', 'impresora', 'carpetas', 'usuarios', 'cajas',
+      ...((wiz.sucHabilitadas ?? 0) >= 2 ? ['sucursales'] : []), 'listo');
+    document.querySelector('#panel-conexion .modo-row').style.display = '';
+  }
+  siguiente();
+});
+
+// ── Paso 0.6: Restaurar backup completo — subir, verificar, preview ──
+$('rc-btn-subir').addEventListener('click', async () => {
+  const file = $('rc-archivo').files[0];
+  if (!file) { aviso($('rc-resultado'), 'Elegí el archivo .zip del backup completo', 'err'); return; }
+
+  const btn = $('rc-btn-subir');
+  btn.disabled = true; btn.textContent = 'Subiendo…';
+  aviso($('rc-resultado'), 'Subiendo y verificando…', 'info');
+  $('rc-preview').style.display = 'none';
+  $('rc-btn-continuar').style.display = 'none';
+
+  try {
+    const fd = new FormData();
+    fd.append('zip', file);
+    const r = await fetch(`${API}/instalacion/completo-subir`, { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { aviso($('rc-resultado'), d.error || 'Error al subir el backup', 'err'); return; }
+
+    wiz.restaurarToken = d.token;
+    const m = d.manifest || {};
+    $('rc-p-razon').textContent   = m.razon_social || '—';
+    $('rc-p-cuit').textContent    = m.cuit || '—';
+    $('rc-p-fecha').textContent   = m.generado_en || '—';
+    $('rc-p-conteos').textContent = `${m.conteos?.productos ?? 0} / ${m.conteos?.clientes ?? 0} / ${m.conteos?.ventas ?? 0}`;
+    $('rc-preview').style.display = 'block';
+    $('rc-btn-continuar').style.display = 'inline-block';
+    aviso($('rc-resultado'), 'Backup verificado. Revisá los datos antes de continuar.', 'ok');
+  } catch {
+    aviso($('rc-resultado'), 'Error de conexión con el servidor web', 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Subir y verificar';
+  }
+});
+
+$('rc-btn-continuar').addEventListener('click', siguiente);
 
 // ── Paso 1: Conexión — única que escribe a la BD inmediatamente ───
 let modoConexion = 'servidor';
@@ -433,6 +816,30 @@ $('cx-btn-instalar').addEventListener('click', async () => {
   const d = datosConexion();
   if (!d.dbname) { aviso($('cx-resultado'), 'Ingresá el nombre de la base', 'err'); return; }
   const btn = $('cx-btn-instalar'); btn.disabled = true; btn.textContent = 'Instalando…';
+
+  if (wiz.origen === 'restaurar') {
+    aviso($('cx-resultado'), 'Restaurando backup completo — esto puede tardar varios minutos…', 'info');
+    try {
+      const r = await fetch(`${API}/instalacion/completo-aplicar`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: wiz.restaurarToken, host: d.host, port: d.port, dbname: d.dbname, user: d.user, pass: d.pass }),
+      });
+      const data = await r.json();
+      if (!r.ok) { aviso($('cx-resultado'), data.error || 'Error al restaurar el backup', 'err'); btn.disabled = false; btn.textContent = 'Instalar y continuar'; return; }
+      wizardActivo = false;
+      // Mismo destino que ls-btn-entrar: saltea por completo el resto del
+      // wizard (admin/negocio/afip/logo/impresora/carpetas/usuarios/cajas y
+      // ejecutarCommit()) — el backup ya trae todo eso.
+      localStorage.removeItem('logos_sesion');
+      location.href = '/Logos/pos/login.html';
+      return;
+    } catch {
+      aviso($('cx-resultado'), 'Error de conexión con el servidor web', 'err');
+      btn.disabled = false; btn.textContent = 'Instalar y continuar';
+      return;
+    }
+  }
+
   try {
     const r    = await fetch(`${API}/instalacion/instalar`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d) });
     const data = await r.json();
@@ -481,18 +888,76 @@ $('ng-btn-siguiente').addEventListener('click', () => {
     iibb:           $('ng-iibb').value.trim() || null,
     telefono:       $('ng-telefono').value.trim() || null,
     website:        $('ng-website').value.trim() || null,
-    punto_venta:    parseInt($('ng-pv').value) || 1,
     iva_porcentaje: parseFloat($('ng-iva').value) || 21,
   };
   aviso($('ng-resultado'), '', '');
   siguiente();
 });
 
-// ── Paso 4: AFIP — guardar referencia de archivo en memoria ───────
+// ── Paso 4: AFIP — generar CSR, subir certificado firmado, o .p12 manual ─
+$('af-btn-generar-csr').addEventListener('click', async () => {
+  const btn = $('af-btn-generar-csr');
+  btn.disabled = true;
+  btn.textContent = 'Generando…';
+  try {
+    const r = await fetch(`${API}/instalacion/afip-csr`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        razon_social: wiz.negocio?.razon_social || '',
+        cuit: wiz.negocio?.cuit || '',
+        alias: $('af-alias').value.trim() || wiz.negocio?.nombre_fantasia || '',
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) { aviso($('af-resultado-csr'), d.error || 'Error al generar el CSR', 'err'); return; }
+
+    wiz.afipKeyPendiente = d.key; // clave privada, solo en memoria hasta el commit
+
+    const blob = new Blob([d.csr], { type: 'application/pkcs10' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'logos_certificado.csr';
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    aviso($('af-resultado-csr'), 'CSR descargado. Subilo a ARCA y volvé acá con el certificado firmado.', 'ok');
+    $('af-sec-subir').style.display = '';
+    $('af-btn-descargar-clave').style.display = '';
+  } catch { aviso($('af-resultado-csr'), 'Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Generar clave y CSR'; }
+});
+
+// Descarga la clave privada por separado — nunca se guarda en ningún lado
+// más que en memoria de esta pestaña (wiz.afipKeyPendiente), así que si el
+// usuario la pierde acá, se pierde para siempre y el .crt que ARCA firme
+// con este CSR queda huérfano (sin la clave que le corresponde, no sirve
+// para nada). Pensado para el caso de instalaciones de prueba: guardar
+// cert+clave una vez permite reusarlos en instalaciones futuras vía la
+// opción avanzada de .p12, sin repetir el trámite de ARCA cada vez.
+$('af-btn-descargar-clave').addEventListener('click', () => {
+  if (!wiz.afipKeyPendiente) return;
+  const blob = new Blob([wiz.afipKeyPendiente], { type: 'application/x-pem-file' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'logos_certificado.key';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
 $('af-btn-omitir').addEventListener('click', () => { wiz.afip = null; siguiente(); });
 $('af-btn-siguiente').addEventListener('click', () => {
-  const archivo = $('af-archivo').files[0];
-  wiz.afip = archivo ? { archivo, pass: $('af-pass').value, entorno: $('af-entorno').value } : null;
+  const punto_venta   = parseInt($('af-pv').value) || 1;
+  const entorno       = $('af-entorno').value;
+  const archivoP12    = $('af-archivo').files[0];
+  const certFirmado   = $('af-cert-firmado').files[0];
+
+  if (certFirmado && wiz.afipKeyPendiente) {
+    wiz.afip = { certPemFile: certFirmado, key: wiz.afipKeyPendiente, entorno, punto_venta };
+  } else if (archivoP12) {
+    wiz.afip = { archivo: archivoP12, pass: $('af-pass').value, entorno, punto_venta };
+  } else {
+    wiz.afip = { punto_venta };   // sin certificado pero con PV registrado igual
+  }
   siguiente();
 });
 
@@ -587,6 +1052,36 @@ $('cj-btn-agregar').addEventListener('click', () => {
 
 $('cj-btn-continuar').addEventListener('click', siguiente);
 
+// ── Paso 9.5: Otras sucursales ────────────────────────────────────
+function renderSucursalesWiz() {
+  const extra = Math.max(0, (wiz.sucHabilitadas ?? 1) - 1);
+  $('sc-sub').textContent = `Tu licencia habilita ${wiz.sucHabilitadas} sucursales: la que acabás de cargar y ${extra} más. ` +
+    'Podés agregarlas ahora o después, desde Configuración → Sucursales.';
+  $('sc-lista').innerHTML = wiz.sucursales.map((x, i) =>
+    `<div class="item-row">${esc(x.nombre)}<span class="meta">token …${esc(x.token.slice(-4))}</span>` +
+    `<button class="del" data-i="${i}" title="Quitar">✕</button></div>`
+  ).join('');
+  $('sc-lista').querySelectorAll('.del').forEach(b => b.addEventListener('click', () => {
+    wiz.sucursales.splice(parseInt(b.dataset.i), 1); renderSucursalesWiz();
+  }));
+  $('sc-sep').style.display = wiz.sucursales.length ? 'block' : 'none';
+  $('sc-btn-agregar').disabled = wiz.sucursales.length >= extra;
+}
+
+$('sc-btn-agregar').addEventListener('click', () => {
+  const nombre = $('sc-nombre').value.trim();
+  const token  = $('sc-token').value.trim();
+  if (!nombre) { aviso($('sc-resultado'), 'Ingresá el nombre de la sucursal', 'err'); return; }
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) { aviso($('sc-resultado'), 'Pegá el token completo de esa sucursal, sin espacios', 'err'); return; }
+  if (token === lcTokenValidado) { aviso($('sc-resultado'), 'Ese es el token de la primera sucursal. Cada sucursal tiene el suyo.', 'err'); return; }
+  if (wiz.sucursales.some(x => x.token === token)) { aviso($('sc-resultado'), 'Ese token ya está en la lista', 'err'); return; }
+  wiz.sucursales.push({ nombre, token });
+  $('sc-nombre').value = ''; $('sc-token').value = ''; aviso($('sc-resultado'), '', '');
+  renderSucursalesWiz();
+});
+
+$('sc-btn-continuar').addEventListener('click', siguiente);
+
 // ── Paso 10: Resumen + Commit ─────────────────────────────────────
 function resumenVal(v) {
   return v ? `<span class="resumen-val">${esc(v)}</span>` : `<span class="resumen-val dim">No configurado</span>`;
@@ -598,11 +1093,12 @@ function renderResumen() {
       <div class="resumen-fila"><span class="resumen-lbl">Administrador</span>${resumenVal(wiz.admin?.nombre + ' — PIN •••')}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Empresa</span>${resumenVal(wiz.negocio?.razon_social)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">CUIT</span>${resumenVal(wiz.negocio?.cuit)}</div>
-      <div class="resumen-fila"><span class="resumen-lbl">Certificado AFIP</span>${resumenVal(wiz.afip?.archivo?.name)}</div>
+      <div class="resumen-fila"><span class="resumen-lbl">Certificado AFIP</span>${resumenVal(wiz.afip?.certPemFile?.name || wiz.afip?.archivo?.name)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Logo</span>${resumenVal(wiz.logo?.archivo?.name)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Impresora</span>${resumenVal(wiz.impresora)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Usuarios extra</span>${resumenVal(wiz.usuarios.length ? wiz.usuarios.map(u => u.nombre).join(', ') : null)}</div>
       <div class="resumen-fila"><span class="resumen-lbl">Cajas</span>${resumenVal(wiz.cajas.length ? wiz.cajas.map(c => c.nombre).join(', ') : null)}</div>
+      ${(wiz.sucHabilitadas ?? 0) >= 2 ? `<div class="resumen-fila"><span class="resumen-lbl">Otras sucursales</span>${resumenVal(wiz.sucursales.length ? wiz.sucursales.map(x => x.nombre).join(', ') : null)}</div>` : ''}
     </div>`;
 }
 
@@ -610,18 +1106,46 @@ function renderResumen() {
 function progAgregar(msg) {
   const el = document.createElement('div');
   el.className = 'prog-item esperando';
-  el.innerHTML = `<div class="prog-icono">·</div><span>${esc(msg)}</span>`;
+  el.innerHTML = `<div class="prog-icono">·</div><div class="prog-txt"><span>${esc(msg)}</span></div>`;
   $('ls-progreso').appendChild(el);
   return el;
 }
-function progEstado(el, estado, icono) {
+// detalle es opcional — para pasos "warn"/"err" que fallan sin bloquear el
+// commit (ej. autodetección de punto de venta AFIP), mostrar por qué falló
+// en vez de solo un ícono amarillo sin explicación (caso real, Rodrigo no
+// tenía forma de saber si era un problema de ARCA, de la instalación, o
+// qué revisar).
+function progEstado(el, estado, icono, detalle) {
   el.className = 'prog-item ' + estado;
   el.querySelector('.prog-icono').textContent = icono;
+  if (detalle) {
+    let det = el.querySelector('.prog-detalle');
+    if (!det) {
+      det = document.createElement('div');
+      det.className = 'prog-detalle';
+      el.querySelector('.prog-txt').appendChild(det);
+    }
+    det.textContent = detalle;
+  }
 }
 
 let commitResult = null;
 
 async function ejecutarCommit() {
+  // Última red de seguridad antes de escribir nada: si en el rato que el
+  // usuario pasó completando el wizard el sistema resultó estar ya
+  // configurado (ver CLAUDE.md — nunca cortarle el acceso a un cliente
+  // andando), lo mandamos al login en vez de seguir.
+  try {
+    const estadoAhora = await fetch(`${API}/instalacion/estado`).then(r => r.json());
+    if (!estadoAhora.requiere_conexion && !estadoAhora.requiere_schema && !estadoAhora.requiere_admin &&
+        !estadoAhora.requiere_negocio && !estadoAhora.requiere_caja) {
+      location.href = '/Logos/pos/login.html';
+      return;
+    }
+  } catch { /* si esta verificación falla, seguimos con el flujo normal */ }
+
+  $('btn-atras').style.display        = 'none';
   $('ls-confirmar-row').style.display = 'none';
   $('ls-resumen').style.display       = 'none';
   $('ls-error').style.display         = 'none';
@@ -646,8 +1170,17 @@ async function ejecutarCommit() {
       // Si el admin ya existe (commit interrumpido en un intento anterior), recuperar el ID
       if (rAdm.status === 403) {
         const rId = await fetch(`${API}/instalacion/admin-id`);
-        if (rId.ok) { adminId = (await rId.json()).id; }
-        else throw new Error('Ya existe un administrador. Hacé un reset de fábrica desde el login o contactá al soporte.');
+        if (rId.ok) {
+          adminId = (await rId.json()).id;
+        } else {
+          // admin-id también rechaza (403) → el sistema ya está TOTALMENTE
+          // configurado (negocio + caja también), no es un commit interrumpido.
+          // No hay nada para "arreglar" acá: es un cliente real ya andando que
+          // nunca debió haber entrado a este wizard. Mandarlo al login en vez
+          // de dejarlo en un callejón sin salida (ver CLAUDE.md).
+          location.href = '/Logos/pos/login.html';
+          return;
+        }
       } else {
         throw new Error('Al crear el administrador: ' + (dAdm.error || ''));
       }
@@ -656,13 +1189,28 @@ async function ejecutarCommit() {
     }
     progEstado(pAdm, 'ok', '✓');
 
-    const ah = { 'X-Usuario-Id': String(adminId) };
+    // Sesión real del admin recién creado. Sin sesión, estas llamadas pasan
+    // solo por el "modo instalación" del backend (Auth::modoInstalacion),
+    // que se termina apenas existe la primera caja: crear una segunda caja
+    // (o las otras sucursales) daba 403. Si el login falla, se sigue como antes.
+    let tokenAdm = null;
+    try {
+      const rLg = await fetch(`${API}/usuarios/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario_id: adminId, pin: wiz.admin.pin }),
+      });
+      if (rLg.ok) tokenAdm = (await rLg.json()).token || null;
+    } catch { /* sin sesión: modo instalación */ }
+
+    const ah = { 'X-Usuario-Id': String(adminId), ...(tokenAdm ? { 'X-Auth-Token': tokenAdm } : {}) };
     const jh = { 'Content-Type': 'application/json', ...ah };
 
     // 2. Datos del negocio + opcionales de texto
     const pNeg = progAgregar('Guardando datos del negocio…');
     progEstado(pNeg, 'ejecutando', '↻');
     const cfgBody = { ...wiz.negocio };
+    // punto_venta vive en el paso AFIP; si el usuario lo configuró úsalo, sino default 1
+    cfgBody.punto_venta = wiz.afip?.punto_venta || 1;
     if (wiz.impresora) cfgBody.impresora_nombre          = wiz.impresora;
     if (wiz.carpetas?.comprobantes) cfgBody.carpeta_comprobantes = wiz.carpetas.comprobantes;
     if (wiz.carpetas?.backups)      cfgBody.carpeta_backups      = wiz.carpetas.backups;
@@ -671,7 +1219,35 @@ async function ejecutarCommit() {
     progEstado(pNeg, 'ok', '✓');
 
     // 3. Certificado AFIP
-    if (wiz.afip) {
+    if (wiz.afip?.certPemFile && wiz.afip?.key) {
+      const pAf = progAgregar('Cargando certificado AFIP…');
+      progEstado(pAf, 'ejecutando', '↻');
+      const fd = new FormData();
+      fd.append('cert_pem', await wiz.afip.certPemFile.text());
+      fd.append('key_pem', wiz.afip.key);
+      fd.append('entorno', wiz.afip.entorno || 'homologacion');
+      const rAf = await fetch(`${API}/configuracion/cert-afip`, { method: 'POST', headers: ah, body: fd });
+      if (!rAf.ok) { const d = await rAf.json(); throw new Error('Al cargar el certificado AFIP: ' + (d.error || '')); }
+      progEstado(pAf, 'ok', '✓');
+
+      // 3.5. Autodetección del punto de venta (best-effort, no bloqueante:
+      // si ARCA todavía no tiene todo adherido, queda el valor tipeado a mano).
+      const pPv = progAgregar('Detectando punto de venta en ARCA…');
+      progEstado(pPv, 'ejecutando', '↻');
+      try {
+        const rPv = await fetch(`${API}/configuracion/puntos-venta-afip`, { headers: ah });
+        const dPv = await rPv.json();
+        if (dPv.ok && dPv.puntos_venta?.length) {
+          const pv = dPv.puntos_venta[0].numero;
+          await fetch(`${API}/configuracion`, { method: 'PUT', headers: jh, body: JSON.stringify({ ...cfgBody, punto_venta: pv }) });
+          progEstado(pPv, 'ok', `✓ PV ${pv}`);
+        } else {
+          progEstado(pPv, 'warn', '⚠', (dPv.error || 'ARCA no devolvió puntos de venta') + ' — se usó el número tipeado a mano. Podés reintentar esto después desde Configuración.');
+        }
+      } catch (e) {
+        progEstado(pPv, 'warn', '⚠', 'No se pudo conectar con ARCA para detectar el punto de venta: ' + (e?.message || 'error de red') + '. Se usó el número tipeado a mano.');
+      }
+    } else if (wiz.afip?.archivo) {
       const pAf = progAgregar('Cargando certificado AFIP…');
       progEstado(pAf, 'ejecutando', '↻');
       const fd = new FormData();
@@ -692,6 +1268,31 @@ async function ejecutarCommit() {
       if (!rLg.ok) { const d = await rLg.json(); throw new Error('Al subir el logo: ' + (d.error || '')); }
       progEstado(pLg, 'ok', '✓');
     }
+
+    // 4.5. Sucursal principal — actualizar la fila id=1, no crear una nueva.
+    // schema_limpio.sql siembra sucursales.id=1 ("Principal") a propósito en
+    // TODA instalación (comentario ahí: "seed mínimo garantizado, sin esto
+    // los INSERTs en caja_turnos/caja_cierres/caja_movimientos fallan por FK
+    // sucursal_id NOT NULL DEFAULT 1") — corre antes de que el wizard
+    // muestre una sola pantalla. Antes acá se hacía POST /sucursales, que
+    // siempre inserta una fila nueva (y otro "Depósito Principal" al lado):
+    // el resultado real era terminar con DOS sucursales — "Principal" sin
+    // tocar más la con el nombre real que el cliente tipeó (caso real,
+    // 13/08/2026). El depósito principal de la sucursal 1 también ya viene
+    // sembrado por schema_limpio.sql, así que no hace falta crear nada más.
+    const pSuc = progAgregar('Configurando sucursal principal…');
+    progEstado(pSuc, 'ejecutando', '↻');
+    const rSuc = await fetch(`${API}/sucursales/1`, {
+      method: 'PUT', headers: jh,
+      body: JSON.stringify({
+        nombre:          wiz.negocio.razon_social,
+        nombre_fantasia: wiz.negocio.nombre_fantasia || null,
+        domicilio:       wiz.negocio.domicilio || null,
+        telefono:        wiz.negocio.telefono  || null,
+      }),
+    });
+    if (!rSuc.ok) { const d = await rSuc.json(); throw new Error('Al guardar la sucursal: ' + (d.error || '')); }
+    progEstado(pSuc, 'ok', '✓');
 
     // 5. Usuarios adicionales
     for (const u of wiz.usuarios) {
@@ -714,6 +1315,35 @@ async function ejecutarCommit() {
       progEstado(pC, 'ok', '✓');
     }
 
+    // 7. Multisucursal: con la configuración de la empresa ya creada, una
+    // nueva verificación de la licencia enciende el modo (con lo que informó
+    // el Hub en el paso de licencia, aunque esta llamada no llegue al Hub).
+    // Las otras sucursales no frenan la instalación: si una falla, se avisa
+    // y se puede agregar después desde Configuración.
+    if ((wiz.sucHabilitadas ?? 0) >= 2) {
+      const pM = progAgregar('Activando varias sucursales…');
+      progEstado(pM, 'ejecutando', '↻');
+      try {
+        await fetch(`${API}/licencia/verificar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        progEstado(pM, 'ok', '✓');
+      } catch {
+        progEstado(pM, 'warn', '⚠', 'Se activa solo en el próximo chequeo de la licencia.');
+      }
+      for (const sc of wiz.sucursales) {
+        const pS = progAgregar(`Creando sucursal ${sc.nombre}…`);
+        progEstado(pS, 'ejecutando', '↻');
+        try {
+          const rS = await fetch(`${API}/sucursales`, { method: 'POST', headers: jh, body: JSON.stringify({ nombre: sc.nombre, hub_token: sc.token }) });
+          const dS = await rS.json().catch(() => ({}));
+          // token_duplicado: ya se creó en un intento anterior de este commit.
+          if (rS.ok || dS.codigo === 'token_duplicado') progEstado(pS, 'ok', '✓');
+          else progEstado(pS, 'warn', '⚠', (dS.error || 'No se pudo crear') + ' — podés agregarla después desde Configuración → Sucursales.');
+        } catch (e) {
+          progEstado(pS, 'warn', '⚠', 'No se pudo crear: ' + (e?.message || 'error de red') + ' — podés agregarla después desde Configuración → Sucursales.');
+        }
+      }
+    }
+
     commitResult = { adminId, adminNombre: wiz.admin.nombre, cajasCreadas };
     $('ls-titulo').textContent      = '¡Logos instalado!';
     $('ls-sub').textContent         = 'Todo quedó configurado correctamente.';
@@ -733,24 +1363,12 @@ $('ls-btn-instalar').addEventListener('click', ejecutarCommit);
 $('ls-btn-retry').addEventListener('click', ejecutarCommit);
 
 $('ls-btn-entrar').addEventListener('click', () => {
-  const { adminId, adminNombre, cajasCreadas } = commitResult;
-  const primeraCaja = cajasCreadas[0];
-  if (primeraCaja) {
-    localStorage.setItem('logos_sesion', JSON.stringify({
-      usuario_id:  adminId,
-      nombre:      adminNombre,
-      rol:         'admin',
-      caja_id:     primeraCaja.id,
-      caja_nombre: primeraCaja.nombre,
-    }));
-    location.href = '/Logos/pos/';
-  } else {
-    location.href = '/Logos/pos/login.html';
-  }
+  // La sesión real se abre en el login con el PIN (emite el token del servidor)
+  localStorage.removeItem('logos_sesion');
+  location.href = '/Logos/pos/login.html';
 });
 
 // ── Init ──────────────────────────────────────────────────────────
-document.getElementById('wiz-logo').src = '/Logos/logo_background.png?v=' + Date.now();
 
 (async function init() {
   let estado;
@@ -766,16 +1384,23 @@ document.getElementById('wiz-logo').src = '/Logos/logo_background.png?v=' + Date
     return;
   }
 
-  if (estado.requiere_conexion || estado.requiere_schema) pasos.push('conexion');
-  pasos.push('admin');
-  pasos.push('negocio');
-  pasos.push('afip');
-  pasos.push('logo');
-  pasos.push('impresora');
-  pasos.push('carpetas');
-  pasos.push('usuarios');
-  pasos.push('cajas');
-  pasos.push('listo');
+  // Paso de licencia solo para rol Servidor (no para rol Cliente) — antes
+  // dependía de window.logos.getConfig(), que solo existe bajo Electron:
+  // bajo Tauri este paso nunca se agregaba, para ningún rol.
+  const info = await fetch(`${API}/instalacion/info`).then(r => r.json()).catch(() => null);
+  const esCliente = info && info.role === 'client';
+
+  if (!esCliente) {
+    // Rol Servidor (o rol aún desconocido, ej. dev sin logos-config.json):
+    // se ofrece elegir "instalación nueva" vs "restaurar backup completo"
+    // (solo tiene sentido con una base local propia — un Cliente se conecta
+    // a un servidor que ya está resuelto por otro lado). El resto de los
+    // pasos se agrega recién al elegir, en el handler de or-btn-continuar.
+    pasos.push('licencia', 'origen');
+  } else {
+    if (estado.requiere_conexion || estado.requiere_schema) pasos.push('conexion');
+    pasos.push('admin', 'negocio', 'afip', 'logo', 'impresora', 'carpetas', 'usuarios', 'cajas', 'listo');
+  }
 
   renderCajas();
   renderUsuarios();

@@ -2,64 +2,425 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/Logos/logos_logo.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logos — Caja</title>
+<script src="config.js"></script>
+<script src="helpers.js"></script>
 <link rel="stylesheet" href="pos-base.css">
 <style>
 
-.page-header { background:white; border-bottom:1px solid var(--borde); padding:20px clamp(20px, 4vw, 48px); flex-shrink:0; }
-.page-header h1 { font-size:22px; font-weight:700; letter-spacing:-.3px; }
-.page-header p { font-size:var(--fs-sm); color:var(--gris3); margin-top:4px; }
-
-.contenido { flex:1; min-height:0; overflow-y:auto; padding:clamp(20px, 3vw, 32px) clamp(20px, 4vw, 48px); background:var(--gris1); }
-.contenido-inner { max-width:1100px; margin:0 auto; }
-
-.card { background:white; border:1px solid var(--borde); border-radius:12px; box-shadow:0 1px 2px rgba(0,0,0,.03); padding:24px clamp(20px, 3vw, 30px); margin-bottom:20px; }
-.card-titulo { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--texto); padding-bottom:12px; margin-bottom:20px; border-bottom:1px solid var(--gris2); display:flex; align-items:center; justify-content:space-between; }
-
-.estado-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:20px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; }
-.estado-pill.abierto { background:#DCFCE7; color:#15803D; }
-.estado-pill.cerrado { background:var(--gris2); color:var(--gris3); }
-.estado-pill .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
-
-.form-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px 20px; }
-@media (max-width: 700px) { .form-grid { grid-template-columns:repeat(2, 1fr); } }
-@media (max-width: 480px) { .form-grid { grid-template-columns:1fr; } }
-.form-group { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.form-group.full { grid-column:1 / -1; }
-.form-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--gris3); }
-.form-input { padding:9px 12px; border:1.5px solid var(--borde); border-radius:8px; font-size:14px; font-family:inherit; outline:none; background:var(--gris1); transition:border-color 140ms ease-out, background 140ms ease-out; width:100%; }
-.form-input:focus { border-color:var(--azul); background:white; }
-.form-hint { font-size:11px; color:var(--gris3); margin-top:2px; line-height:1.4; }
-
-.btn { padding:10px 20px; border:1.5px solid transparent; border-radius:8px; font-size:var(--fs-sm); font-weight:700; text-transform:uppercase; letter-spacing:.4px; cursor:pointer; font-family:inherit; transition:background 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out; }
-.btn:active { transform:scale(0.97); }
-.btn:disabled { opacity:.5; cursor:default; }
-.btn-ok { background:var(--azul); color:white; border-color:var(--azul); }
-.btn-ok:hover { background:var(--azul-h); border-color:var(--azul-h); }
-.btn-sec { background:white; color:var(--texto); border-color:var(--borde); }
-.btn-sec:hover { border-color:var(--gris3); background:var(--gris1); }
-.btn-row { display:flex; gap:12px; align-items:center; margin-top:16px; flex-wrap:wrap; }
-
-.totales-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:14px; }
-.total-box { background:var(--gris1); border-radius:10px; padding:14px 16px; }
-.total-box .lbl { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--gris3); margin-bottom:4px; }
-.total-box .val { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
-.total-box.destacado { background:#FEF2F2; }
-.total-box.destacado .val { color:var(--azul); }
-
-.diferencia-box { margin-top:16px; padding:14px 16px; border-radius:10px; background:var(--gris1); }
-.diferencia-box .val { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
-.diferencia-box.ok .val { color:#15803D; }
-.diferencia-box.falta .val { color:var(--rojo); }
-.diferencia-box.sobra .val { color:var(--bajo); }
-
-.no-aplica { text-align:center; padding:40px 20px; color:var(--gris3); }
-
-@media (max-width: 640px) {
-  .page-header h1 { font-size:19px; }
-  .card { padding:18px; }
+/* ── layout ── */
+.page-header {
+  background: var(--neo-bg);
+  box-shadow: 0 3px 8px var(--neo-sd), 0 -1px 4px var(--neo-sl);
+  padding: 14px clamp(20px,4vw,48px);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+  position: relative; z-index: 10;
 }
+.page-header h1 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--neo-text); }
+.page-header p   { font-size: 11px; color: var(--neo-text-3); margin-top: 2px; }
+.page-header-meta { display: flex; align-items: center; gap: 10px; }
+
+.contenido { flex: 1; min-height: 0; overflow-y: auto; padding: 20px clamp(16px,3vw,40px); background: var(--neo-bg-deep); }
+.contenido-inner { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.contenido-inner.solo { max-width: 980px; }
+
+.layout-turno { display: grid; grid-template-columns: minmax(400px,470px) minmax(0,1fr); gap: 14px; align-items: start; }
+.layout-col   { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.layout-full  { grid-column: 1 / -1; }
+@media (max-width:1080px) { .layout-turno { grid-template-columns: 1fr; } }
+
+/* ── card ── */
+.card {
+  background: var(--neo-bg);
+  box-shadow: var(--neo-e2);
+  border-radius: var(--neo-r-lg);
+  border: none !important;
+}
+.card-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 18px; border-bottom: 1px solid var(--borde);
+  border-radius: var(--neo-r-lg) var(--neo-r-lg) 0 0;
+}
+.card-header h2 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--neo-text-3); }
+.card-body { padding: 18px; }
+
+/* ── pill estado ── */
+.estado-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--neo-r-pill); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; box-shadow: var(--neo-e1); }
+.estado-pill.abierto { background: rgba(39,174,96,.12); color: var(--neo-success); }
+.estado-pill.cerrado { background: var(--color-bg-alt); color: var(--neo-text-3); }
+.estado-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ── ledger ── */
+.ledger      { display: table; width: 100%; border-collapse: collapse; }
+.ledger-row  { display: table-row; }
+.ledger-row.sep > * { border-top: 1px solid var(--borde-fuerte); padding-top: 9px; margin-top: 5px; }
+.ledger-lbl  { display: table-cell; padding: 5px 0; font-size: 12px; color: var(--neo-text-2); white-space: nowrap; }
+.ledger-fill { display: table-cell; width: 100%; padding: 5px 10px; vertical-align: bottom; }
+.ledger-fill::after { content: ''; display: block; border-bottom: 1px dotted var(--borde-fuerte); margin-bottom: 3px; }
+.ledger-val  { display: table-cell; padding: 5px 0 5px 16px; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--neo-text); }
+.ledger-row.bold .ledger-lbl { font-weight: 700; color: var(--neo-text); font-size: 13px; }
+.ledger-row.bold .ledger-val { font-size: 14px; font-weight: 700; }
+.ledger-row.accent   .ledger-val { color: var(--neo-accent); }
+.ledger-row.positivo .ledger-val { color: var(--neo-success); }
+.ledger-row.negativo .ledger-val { color: var(--neo-danger); }
+
+/* ── apertura ── */
+.form-group { display: flex; flex-direction: column; gap: 5px; max-width: 280px; }
+.form-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); }
+.form-input {
+  padding: 9px 12px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 14px; font-family: inherit; outline: none;
+  background: var(--neo-bg); box-shadow: var(--neo-i1);
+  color: var(--neo-text); font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--neo-t-fast);
+}
+.form-input:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+#ap-fondo::placeholder { opacity: .3; }
+.form-hint { font-size: 11px; color: var(--neo-text-3); line-height: 1.4; }
+
+/* ── botones ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+  cursor: pointer; font-family: inherit;
+  transition: box-shadow var(--neo-t-fast), transform var(--neo-t-fast);
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn-ok {
+  background: var(--neo-accent); color: #fff;
+  box-shadow: 4px 4px 10px var(--neo-accent-glow), -2px -2px 5px rgba(255,255,255,.15);
+}
+.btn-ok:hover:not(:disabled) { background: var(--neo-accent-h); box-shadow: 6px 6px 14px var(--neo-accent-glow); }
+.btn-sec { background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-e2); }
+.btn-sec:hover { box-shadow: var(--neo-e3); }
+.btn-danger {
+  background: var(--neo-danger); color: #fff;
+  box-shadow: 4px 4px 10px var(--neo-danger-glow), -2px -2px 5px rgba(255,255,255,.15);
+}
+.btn-danger:hover { background: var(--neo-danger-h); }
+
+/* ── acciones turno ── */
+.acciones { display: flex; flex-direction: column; gap: 10px; }
+.accion-btn {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; width: 100%; text-align: left;
+  background: var(--neo-bg); border: none; border-radius: var(--neo-r-md);
+  cursor: pointer; font-family: inherit; box-shadow: var(--neo-e1);
+  transition: box-shadow var(--neo-t-fast);
+}
+.accion-btn:hover { box-shadow: var(--neo-e2); }
+.accion-btn.danger:hover { color: var(--neo-danger); }
+.accion-btn .kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: var(--neo-r-xs);
+  box-shadow: var(--neo-i1); background: var(--neo-bg);
+  font-size: 12px; font-weight: 800; color: var(--neo-text); flex-shrink: 0;
+}
+.accion-btn.danger .kbd { color: var(--neo-danger); }
+.accion-lbl strong { font-size: 12px; font-weight: 700; display: block; color: var(--neo-text); }
+.accion-lbl span   { font-size: 10px; color: var(--neo-text-3); display: block; margin-top: 1px; }
+
+/* ── link-btn ── */
+.link-btn { background: none; border: none; cursor: pointer; font-family: inherit; font-size: 11px; color: var(--neo-accent); font-weight: 600; text-decoration: underline; padding: 0; }
+.link-btn:hover { color: var(--neo-accent-h); }
+
+/* ── stats strip ── */
+.stats-strip {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  background: var(--neo-bg); box-shadow: var(--neo-e2); border-radius: var(--neo-r-lg);
+}
+.stat { padding: 14px 16px; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--borde); }
+.stat-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); white-space: nowrap; }
+.stat-val { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 3px; white-space: nowrap; color: var(--neo-text); }
+.stat-sub { font-size: 10px; color: var(--neo-text-3); margin-top: 1px; white-space: nowrap; }
+@media (max-width:1400px) { .stats-strip { grid-template-columns: repeat(2,1fr); } .stat:nth-child(3) { border-left: none; } .stat:nth-child(n+3) { border-top: 1px solid var(--borde); } }
+
+/* ── donut medios de cobro ── */
+.mix-grid { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px 28px; align-items: center; }
+@media (max-width:1300px) { .mix-grid { grid-template-columns: 1fr; justify-items: center; } }
+.mix-leyenda { width: 100%; }
+.leyenda-row { display: table-row; }
+.mix-leyenda .ledger-lbl { display: table-cell; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: baseline; box-shadow: var(--neo-e1); }
+.leyenda-pct { display: table-cell; padding: 5px 0 5px 14px; text-align: right; font-size: 11px; color: var(--neo-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── barras ventas por hora ── */
+.horas-chart { display: flex; align-items: flex-end; gap: 5px; height: 150px; padding-top: 14px; }
+.hora-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0; height: 100%; }
+.hora-val { font-size: 9px; color: var(--neo-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; margin-bottom: 3px; }
+.hora-bar { width: 100%; max-width: 44px; background: var(--neo-accent); border-radius: var(--neo-r-xs) var(--neo-r-xs) 0 0; }
+.hora-bar.vacia { background: var(--color-bg-alt); height: 2px !important; }
+.hora-lbl { font-size: 10px; color: var(--neo-text-3); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.chart-vacio { padding: 36px 20px; text-align: center; color: var(--neo-text-3); font-size: 12px; }
+
+/* ── cierres parciales tabla ── */
+.hist-tabla { width: 100%; border-collapse: collapse; font-size: 12px; }
+.hist-tabla th { text-align: left; padding: 7px 12px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--color-ink); border-bottom: 1px solid var(--borde-fuerte); white-space: nowrap; }
+.hist-tabla th.r, .hist-tabla td.r { text-align: right; }
+.hist-tabla td { padding: 8px 12px; border-bottom: 1px solid var(--borde); font-variant-numeric: tabular-nums; color: var(--neo-text); }
+.hist-tabla tbody tr:last-child td { border-bottom: none; }
+.hist-tabla tbody tr:hover { background: var(--color-bg-alt); }
+.badge-parcial { display: inline-block; padding: 1px 7px; border-radius: var(--neo-r-pill); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; background: rgba(243,156,18,.12); color: var(--neo-warning); box-shadow: var(--neo-e1); }
+.no-aplica { text-align: center; padding: 40px 20px; color: var(--neo-text-3); font-size: 13px; }
+
+/* ── Modal de cierre ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(49,52,75,.48);
+  z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px;
+  opacity: 0; pointer-events: none; transition: opacity 180ms;
+}
+.modal-overlay.visible {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-cierre {
+  background: var(--neo-bg);
+  border-radius: var(--neo-r-xl); box-shadow: var(--neo-e4);
+  width: min(96vw, 700px); max-height: 92vh;
+  display: flex; flex-direction: column;
+}
+
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 22px; border-bottom: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-xl) var(--neo-r-xl) 0 0; flex-shrink: 0;
+}
+.modal-header-txt h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--neo-text-3); }
+.modal-header-txt p  { font-size: 11px; color: var(--neo-text-3); margin-top: 2px; }
+.modal-close {
+  background: none; border: none; cursor: pointer;
+  color: var(--neo-text-3); font-size: 18px; line-height: 1; padding: 2px 6px;
+  border-radius: var(--neo-r-xs);
+}
+.modal-close:hover { background: var(--color-bg-alt); color: var(--neo-text); }
+
+.modal-body { flex: 1; overflow-y: auto; min-height: 0; padding: 22px; display: flex; flex-direction: column; gap: 20px; }
+
+.modal-footer {
+  padding: 12px 22px; border-top: 1px solid var(--borde-fuerte);
+  display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-shrink: 0;
+  border-radius: 0 0 var(--neo-r-xl) var(--neo-r-xl);
+}
+
+/* Stepper */
+.stepper {
+  display: flex; align-items: center; padding: 12px 22px;
+  border-bottom: 1px solid var(--borde-fuerte); flex-shrink: 0;
+}
+.step { display: flex; align-items: center; gap: 8px; }
+.step-circle {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--borde-fuerte); background: var(--neo-bg);
+  box-shadow: var(--neo-e1);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--neo-text-3); flex-shrink: 0;
+  transition: border-color 180ms, background 180ms, color 180ms, box-shadow 180ms;
+}
+.step.active .step-circle { border-color: var(--neo-accent); background: var(--neo-accent); color: #fff; box-shadow: 3px 3px 7px var(--neo-accent-glow); }
+.step.done   .step-circle { border-color: var(--neo-success); background: var(--neo-success); color: #fff; box-shadow: 3px 3px 7px var(--neo-success-glow); }
+.step-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); white-space: nowrap; }
+.step.active .step-lbl { color: var(--neo-text); }
+.step.done   .step-lbl { color: var(--neo-success); }
+.step-line { flex: 1; height: 1px; background: var(--color-bg-alt); margin: 0 10px; }
+
+/* Titulos de sección modal */
+.ms-titulo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--neo-text-3); padding-bottom: 6px; border-bottom: 1px solid var(--borde-fuerte); margin-bottom: 12px; }
+
+/* Inputs del modal */
+.mf-group { display: flex; flex-direction: column; gap: 5px; }
+.mf-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); }
+.mf-input {
+  padding: 9px 11px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 13px; font-family: inherit; outline: none;
+  background: var(--neo-bg); box-shadow: var(--neo-i1);
+  color: var(--neo-text); font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--neo-t-fast);
+}
+.mf-input:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+.mf-hint { font-size: 11px; color: var(--neo-text-3); margin-top: 2px; }
+
+.inputs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width:560px) { .inputs-grid { grid-template-columns: 1fr; } }
+
+/* Posnet */
+.posnet-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.posnet-nombre { font-size: 12px; font-weight: 600; min-width: 120px; flex-shrink: 0; color: var(--neo-text); }
+.posnet-input {
+  flex: 1; padding: 7px 10px; border: none; border-radius: var(--neo-r-xs);
+  font-size: 13px; font-family: inherit; outline: none;
+  box-shadow: var(--neo-i1); background: var(--neo-bg);
+  color: var(--neo-text); font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--neo-t-fast);
+}
+.posnet-input:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+
+/* Tabla comparacion */
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cmp-table th { text-align: left; padding: 8px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--color-ink); border-bottom: 1px solid var(--borde-fuerte); }
+.cmp-table th.r { text-align: right; }
+.cmp-table td { padding: 9px 10px; border-bottom: 1px solid var(--borde); font-variant-numeric: tabular-nums; color: var(--neo-text); }
+.cmp-table td.r { text-align: right; font-weight: 600; }
+.cmp-table tbody tr:last-child td { border-bottom: none; }
+.cmp-ok    { color: var(--neo-success); }
+.cmp-falta { color: var(--neo-danger); }
+.cmp-sobra { color: var(--neo-warning); }
+
+/* Diferencia de efectivo */
+.dif-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: var(--neo-r-sm); }
+.dif-row .lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.dif-row .val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dif-row.ok    { background: rgba(39,174,96,.1); box-shadow: var(--neo-i1); }
+.dif-row.ok    .lbl { color: var(--neo-success); } .dif-row.ok    .val { color: var(--neo-success); }
+.dif-row.falta { background: rgba(231,76,60,.1); box-shadow: var(--neo-i1); }
+.dif-row.falta .lbl { color: var(--neo-danger); }  .dif-row.falta .val { color: var(--neo-danger); }
+.dif-row.sobra { background: rgba(243,156,18,.1); box-shadow: var(--neo-i1); }
+.dif-row.sobra .lbl { color: var(--neo-warning); } .dif-row.sobra .val { color: var(--neo-warning); }
+
+/* Fondo siguiente destacado (paso 3) */
+.fondo-sig-card {
+  display: flex; justify-content: space-between; align-items: center; padding: 16px 20px;
+  background: var(--neo-accent); color: #fff; border-radius: var(--neo-r-md);
+  box-shadow: 4px 4px 12px var(--neo-accent-glow), -2px -2px 6px rgba(255,255,255,.15);
+}
+.fondo-sig-card .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .85; }
+.fondo-sig-card .val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Filas de reporte (paso 3) */
+.rep-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--borde); }
+.rep-row:last-child { border-bottom: none; }
+.rep-lbl { font-size: 12px; color: var(--neo-text-2); }
+.rep-val { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--neo-text); }
+.rep-row.bold .rep-lbl { font-weight: 700; color: var(--neo-text); }
+.rep-row.bold .rep-val { font-size: 14px; font-weight: 700; }
+
+/* Bloque diferencia total */
+.dif-total { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px; border-radius: var(--neo-r-sm); }
+.dif-total .dt-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.dif-total .dt-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dif-total.ok    { background: rgba(39,174,96,.1); box-shadow: var(--neo-i1); }
+.dif-total.ok    .dt-lbl { color: var(--neo-success); } .dif-total.ok    .dt-val { color: var(--neo-success); }
+.dif-total.falta { background: rgba(231,76,60,.1); box-shadow: var(--neo-i1); }
+.dif-total.falta .dt-lbl { color: var(--neo-danger); } .dif-total.falta .dt-val { color: var(--neo-danger); }
+
+/* Tabla de arqueo */
+.arqueo-table { width: 100%; border-collapse: collapse; border-radius: var(--neo-r-md); overflow: hidden; box-shadow: var(--neo-i1); }
+.arqueo-table thead th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--color-ink); padding: 10px 16px; border-bottom: 1px solid var(--borde-fuerte); background: var(--neo-bg-deep); white-space: nowrap; }
+.arqueo-table thead th.r { text-align: right; }
+.arqueo-table tbody tr { border-bottom: 1px solid var(--borde); }
+.arqueo-table tbody tr:last-child { border-bottom: none; }
+.arqueo-table tbody tr:not(.arqueo-group):hover { background: var(--color-bg-alt); }
+.arqueo-table td { padding: 12px 16px; vertical-align: middle; }
+.arqueo-table td.r { text-align: right; }
+.arqueo-group { background: var(--neo-bg-deep) !important; }
+.arqueo-group td { padding: 7px 16px !important; }
+.am-lbl  { font-size: 13px; font-weight: 600; color: var(--neo-text); }
+.am-sub  { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--neo-text-3); }
+.am-hint { font-size: 11px; color: var(--neo-text-3); margin-top: 2px; line-height: 1.4; }
+.am-sis  { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--neo-text-2); white-space: nowrap; min-width: 110px; }
+.arqueo-input {
+  width: 160px; padding: 9px 12px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 15px; font-weight: 700; font-family: inherit; outline: none;
+  text-align: right; font-variant-numeric: tabular-nums;
+  background: var(--neo-bg); box-shadow: var(--neo-i1);
+  color: var(--neo-text); display: block; box-sizing: border-box;
+  transition: box-shadow var(--neo-t-fast);
+}
+.arqueo-input:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+.fondo-wrap {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 14px 16px; border-radius: var(--neo-r-md); box-shadow: var(--neo-e1);
+  background: var(--neo-bg);
+}
+.fondo-wrap-lbl strong { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; display: block; color: var(--neo-text); }
+
+/* ── Flat modal — igual a contacto-modal ── */
+.modal-cierre {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  box-shadow: 0 4px 28px rgba(0,0,0,.14);
+}
+.modal-header {
+  background: var(--color-bg-alt);
+  border-bottom-color: var(--borde-fuerte);
+  border-radius: 0;
+}
+.modal-footer {
+  border-top-color: var(--borde-fuerte);
+  border-radius: 0;
+}
+.stepper {
+  background: var(--color-bg-alt);
+  border-bottom-color: var(--borde-fuerte);
+}
+.step-circle {
+  background: #fff;
+  border-color: var(--borde-fuerte);
+  box-shadow: none;
+}
+.step.active .step-circle { box-shadow: none; }
+.step.done   .step-circle { box-shadow: none; }
+.ms-titulo { border-bottom-color: var(--borde-fuerte); }
+.modal-cierre .arqueo-input,
+.modal-cierre .mf-input,
+.modal-cierre .posnet-input,
+.modal-cierre textarea {
+  box-shadow: none;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  background: #fff;
+}
+.modal-cierre .arqueo-input:focus,
+.modal-cierre .mf-input:focus,
+.modal-cierre .posnet-input:focus,
+.modal-cierre textarea:focus {
+  box-shadow: none;
+  border-color: var(--color-primary);
+  outline: none;
+}
+.arqueo-table {
+  box-shadow: none;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  overflow: visible;
+}
+.arqueo-table thead th {
+  background: var(--color-bg-alt);
+  border-bottom-color: var(--borde-fuerte);
+}
+.arqueo-table tbody tr { border-bottom-color: #E8E4E0; }
+.arqueo-group { background: #F8F7F5 !important; }
+.fondo-wrap {
+  box-shadow: none;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  background: #fff;
+}
+.dif-row, .dif-total { box-shadow: none; border-radius: 0; }
+.fondo-sig-card { box-shadow: none; border-radius: 0; }
+.modal-footer .btn-ok { box-shadow: none; border-radius: 0; }
+.modal-footer .btn-ok:hover:not(:disabled) { box-shadow: none; }
+.modal-footer .btn-sec {
+  background: #fff;
+  color: #111;
+  border: 1.5px solid #888;
+  box-shadow: none;
+  border-radius: 0;
+}
+.modal-footer .btn-sec:hover { box-shadow: none; }
+.modal-footer .btn-danger {
+  background: #fff;
+  color: #B91C1C;
+  border: 1.5px solid #B91C1C;
+  box-shadow: none;
+  border-radius: 0;
+}
+.modal-footer .btn-danger:hover { background: #fff; }
 
 </style>
 </head>
@@ -68,14 +429,82 @@
 <?php $nav_activo = 'caja'; include __DIR__ . '/nav.php'; ?>
 
 <div class="page-header">
-  <h1>Caja</h1>
-  <p>Apertura, movimientos y cierre del turno actual</p>
+  <div>
+    <h1>Caja</h1>
+    <p id="ph-caja-sub">Apertura, movimientos y cierre del turno</p>
+  </div>
+  <div class="page-header-meta">
+    <a href="/Logos/pos/operaciones.html" class="btn btn-sec" style="text-decoration:none;font-size:10px">
+      Ver operaciones
+    </a>
+    <span style="font-size:11px;color:var(--gris3)">
+      <kbd style="font-size:10px;padding:1px 5px;border:1px solid #ccc;background:#f5f5f5;">X</kbd> Cierre parcial
+      &nbsp;·&nbsp;
+      <kbd style="font-size:10px;padding:1px 5px;border:1px solid #ccc;background:#f5f5f5;">Z</kbd> Cierre diario
+    </span>
+  </div>
 </div>
 
 <div class="contenido">
-<div class="contenido-inner" id="contenido-inner">
-  <div class="card"><p class="form-hint">Cargando...</p></div>
+  <div class="contenido-inner" id="contenido-inner">
+    <div class="card"><div class="card-body"><p class="form-hint">Cargando…</p></div></div>
+  </div>
 </div>
+
+<!-- Modal alerta: facturas sin CAE -->
+<div class="modal-overlay" id="alerta-cae-overlay" role="dialog" aria-modal="true">
+  <div class="modal-cierre" style="max-width:580px;width:min(96vw,580px)">
+    <div class="modal-header">
+      <div class="modal-header-txt">
+        <h2 style="font-size:13px;font-weight:800;color:#B91C1C;text-transform:none;letter-spacing:0">Facturas pendientes de autorización ARCA</h2>
+        <p style="font-size:12px;color:#666;margin-top:4px">Este turno tiene facturas electrónicas sin CAE aprobado. Autorizalas antes de cerrar para mantener los comprobantes válidos.</p>
+      </div>
+    </div>
+    <div id="alerta-cae-body" style="padding:16px 18px;overflow-y:auto;max-height:52vh"></div>
+    <div style="padding:12px 18px;border-top:1px solid var(--borde-fuerte);display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-sec" id="alerta-cae-cancelar">Cancelar</button>
+      <button class="btn btn-danger" id="alerta-cae-forzar">Cerrar de todas formas</button>
+      <button class="btn btn-ok" id="alerta-cae-ir-ventas">Ir a Ventas</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de cierre (X y Z) — wizard 3 pasos -->
+<div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+  <div class="modal-cierre">
+    <div class="modal-header">
+      <div class="modal-header-txt">
+        <h2 id="modal-titulo">Cierre</h2>
+        <p id="modal-subtitulo"></p>
+      </div>
+      <button class="modal-close" id="modal-close" aria-label="Cerrar">×</button>
+    </div>
+    <div class="stepper" id="modal-stepper">
+      <div class="step" data-step="1">
+        <div class="step-circle">1</div>
+        <span class="step-lbl">Ingresar valores</span>
+      </div>
+      <div class="step-line"></div>
+      <div class="step" data-step="2">
+        <div class="step-circle">2</div>
+        <span class="step-lbl">Comparar</span>
+      </div>
+      <div class="step-line"></div>
+      <div class="step" data-step="3">
+        <div class="step-circle">3</div>
+        <span class="step-lbl">Reporte</span>
+      </div>
+    </div>
+    <div class="modal-body" id="modal-body">
+      <p class="form-hint">Cargando&hellip;</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sec" id="modal-btn-cancelar">Cancelar</button>
+      <button class="btn btn-sec" id="modal-btn-atras" style="display:none">&#8592; Atr&#225;s</button>
+      <button class="btn btn-ok"  id="modal-btn-siguiente">Siguiente &#8594;</button>
+      <button class="btn btn-ok"  id="modal-btn-confirmar" style="display:none">Confirmar cierre</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -95,62 +524,102 @@ function toast(msg, tipo = '') {
   toastTimer = setTimeout(() => el.classList.remove('visible'), tipo === 'err' ? 5500 : 3500);
 }
 function fmt(n) {
-  return '$' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtDt(s) {
+  return new Date(s).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' });
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 }
 
-const cajaId = window.LOGOS_SESION?.caja_id ?? null;
-let estadoActual  = null; // datos del turno actual / sugerencia
+let cajaId     = null;
+let cajaNombre = '';
 
+// Lee la caja actualmente seleccionada. Si el select ya está poblado usa su valor
+// directamente (correcto incluso si sessionStorage no se actualizó todavía).
+// Si el select aún no está poblado (carga inicial) cae a cajaOperativaId() / sesión.
+function getCajaActual() {
+  const sel = document.getElementById('nav-caja-op');
+  if (sel && sel.options.length > 0) {
+    const id   = parseInt(sel.value) || null;
+    const opt  = sel.options[sel.selectedIndex];
+    const nombre = opt?.text || '';
+    return { id, nombre };
+  }
+  const id = typeof window.cajaOperativaId === 'function'
+    ? window.cajaOperativaId()
+    : (window.LOGOS_SESION?.caja_id ?? null);
+  return { id, nombre: window.LOGOS_SESION?.caja_nombre || '' };
+}
+
+let turnoActualId    = null;
+let modalTipo        = null;
+let periodoData      = null;
+let terminalesPostnet = [];
+
+// ── Carga inicial ──────────────────────────────────────────
 async function cargar() {
+  const op = getCajaActual();
+  cajaId     = op.id;
+  cajaNombre = op.nombre;
+
+  const phSub = $('ph-caja-sub');
+  if (phSub) phSub.textContent = cajaNombre || 'Apertura, movimientos y cierre del turno';
+
   if (!cajaId) {
-    $('contenido-inner').innerHTML = '<div class="card"><p class="form-hint">No hay una caja activa en la sesión.</p></div>';
+    $('contenido-inner').innerHTML = '<div class="card"><div class="card-body"><p class="form-hint">No hay una caja activa en la sesión.</p></div></div>';
     return;
   }
-  const res = await fetch(`${API}/caja-turnos/actual?caja_id=${cajaId}`);
-  const data = await res.json();
-  estadoActual = data;
+  try {
+    const rc  = await fetch(`${API}/configuracion`);
+    const cfg = await rc.json();
+    terminalesPostnet = Array.isArray(cfg.posnet_terminales) ? cfg.posnet_terminales : [];
+  } catch (_) { terminalesPostnet = []; }
 
-  if (data.no_aplica) {
-    renderNoAplica();
-  } else if (!data.turno) {
-    renderApertura(data.fondo_sugerido || 0);
-  } else {
-    renderTurnoAbierto(data);
-  }
+  const res  = await fetch(`${API}/caja-turnos/actual?caja_id=${cajaId}`);
+  const data = await res.json();
+
+  if (data.no_aplica)  { renderNoAplica(); }
+  else if (!data.turno){ renderApertura(data.fondo_sugerido || 0); }
+  else { turnoActualId = data.turno.id; renderTurnoAbierto(data); }
 }
 
 function renderNoAplica() {
+  $('contenido-inner').className = 'contenido-inner solo';
   $('contenido-inner').innerHTML = `
-    <div class="card">
-      <div class="no-aplica">Esta caja (<strong>${esc(window.LOGOS_SESION?.caja_nombre || '')}</strong>) no maneja apertura ni cierre de turno.</div>
-    </div>`;
+    <div class="card"><div class="card-body">
+      <p class="no-aplica">Esta caja (<strong>${esc(cajaNombre)}</strong>) no maneja apertura ni cierre de turno.</p>
+    </div></div>`;
 }
 
 function renderApertura(fondoSugerido) {
+  turnoActualId = null;
+  $('contenido-inner').className = 'contenido-inner solo';
   $('contenido-inner').innerHTML = `
     <div class="card">
-      <div class="card-titulo">
-        Abrir caja — ${esc(window.LOGOS_SESION?.caja_nombre || '')}
+      <div class="card-header">
+        <h2>Apertura de caja — ${esc(cajaNombre)}</h2>
         <span class="estado-pill cerrado"><span class="dot"></span>Sin turno abierto</span>
       </div>
-      <div class="form-grid">
-        <div class="form-group full">
+      <div class="card-body">
+        <div class="form-group">
           <label class="form-label">Fondo inicial</label>
-          <input class="form-input" id="ap-fondo" type="number" min="0" step="0.01" value="${Number(fondoSugerido).toFixed(2)}">
-          <span class="form-hint">Sugerido a partir del efectivo contado en el último cierre de esta caja.</span>
+          <input class="form-input" id="ap-fondo" type="number" min="0" step="0.01" placeholder="0.00" style="width:200px" autocomplete="off">
+          <span class="form-hint" style="margin-top:4px">${fondoSugerido > 0.009 ? `Sugerido del último cierre: <strong>${fmt(fondoSugerido)}</strong>` : 'Dejá en blanco para abrir sin fondo.'}</span>
         </div>
-      </div>
-      <div class="btn-row">
-        <button class="btn btn-ok" id="ap-btn">Abrir caja</button>
+        <div style="margin-top:16px">
+          <button class="btn btn-ok" id="ap-btn">Abrir caja</button>
+        </div>
       </div>
     </div>`;
   $('ap-btn').addEventListener('click', abrirCaja);
 }
 
 async function abrirCaja() {
-  const fondo_inicial = parseFloat($('ap-fondo').value);
-  if (isNaN(fondo_inicial) || fondo_inicial < 0) { toast('Fondo inicial inválido', 'err'); return; }
-
+  const fondo_inicial = parseFloat($('ap-fondo').value) || 0;
+  if (fondo_inicial < 0) { toast('Fondo inicial inválido', 'err'); return; }
   $('ap-btn').disabled = true;
   const res = await fetch(`${API}/caja-turnos`, {
     method: 'POST',
@@ -159,94 +628,851 @@ async function abrirCaja() {
   });
   const data = await res.json();
   if (!res.ok) { toast(data.error || 'Error al abrir la caja', 'err'); $('ap-btn').disabled = false; return; }
-
   toast('Caja abierta');
   cargar();
 }
 
-function renderTurnoAbierto(data) {
-  const t = data.turno;
-  const esperado = Number(t.fondo_inicial) + data.total_efectivo;
+function cnt(n) { return n > 0 ? `<span style="font-size:10px;color:var(--gris3);font-weight:400;margin-left:4px">(${n} op.)</span>` : ''; }
 
-  $('contenido-inner').innerHTML = `
-    <div class="card">
-      <div class="card-titulo">
-        Turno actual — ${esc(window.LOGOS_SESION?.caja_nombre || '')}
-        <span class="estado-pill abierto"><span class="dot"></span>Abierto</span>
-      </div>
-      <p class="form-hint" style="margin-bottom:16px;">Abierto por ${esc(t.usuario_nombre)} el ${new Date(t.abierto_en).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' })} · Fondo inicial ${fmt(t.fondo_inicial)}</p>
-      <div class="totales-grid">
-        <div class="total-box"><div class="lbl">Efectivo</div><div class="val">${fmt(data.total_efectivo)}</div></div>
-        <div class="total-box"><div class="lbl">Tarjeta</div><div class="val">${fmt(data.total_tarjeta)}</div></div>
-        <div class="total-box"><div class="lbl">Transferencia</div><div class="val">${fmt(data.total_transferencia)}</div></div>
-        <div class="total-box"><div class="lbl">Cheque</div><div class="val">${fmt(data.total_cheque)}</div></div>
-        <div class="total-box"><div class="lbl">Cuenta corriente</div><div class="val">${fmt(data.total_cc)}</div></div>
-        <div class="total-box destacado"><div class="lbl">Efectivo esperado</div><div class="val">${fmt(esperado)}</div></div>
-      </div>
-    </div>
+// ── Visualizaciones del turno ──────────────────────────────
+const MEDIOS_COBRO = [
+  { k: 'efectivo',      lbl: 'Efectivo',      color: '#15803D' },
+  { k: 'tarjeta',       lbl: 'Tarjeta',       color: 'var(--color-primary)' },
+  { k: 'transferencia', lbl: 'Transferencia', color: '#7C3AED' },
+  { k: 'mercado_pago',  lbl: 'Mercado Pago',  color: '#0891B2' },
+  { k: 'cheque',        lbl: 'Cheque',        color: '#B45309' },
+  { k: 'cc',            lbl: 'Cta. Cte.',     color: '#9B9590' },
+];
 
-    <div class="card">
-      <div class="card-titulo">Cerrar caja</div>
-      <div class="form-grid">
-        <div class="form-group full">
-          <label class="form-label">Efectivo contado</label>
-          <input class="form-input" id="cierre-contado" type="number" min="0" step="0.01">
+function pct(v, total) { return (v / total * 100).toFixed(1).replace('.', ',') + ' %'; }
+
+function fmtCompacto(n) {
+  n = Number(n || 0);
+  if (n >= 1000000) return (n / 1000000).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + 'M';
+  if (n >= 1000)    return (n / 1000).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + 'k';
+  return String(Math.round(n));
+}
+
+function statsStripHTML(data, t, totalVentas) {
+  const ops    = Number(data.count_total || 0);
+  const ticket = ops > 0 ? totalVentas / ops : 0;
+  const ahora  = new Date();
+
+  const durMin = Math.max(0, Math.floor((ahora - new Date(t.abierto_en)) / 60000));
+  const dur    = Math.floor(durMin / 60) + ' h ' + String(durMin % 60).padStart(2, '0') + ' m';
+  const desde  = new Date(t.abierto_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+  let ultimaVal = '—', ultimaSub = 'sin ventas aún';
+  if (data.ultima_venta) {
+    const uv   = new Date(data.ultima_venta);
+    const hace = Math.max(0, Math.round((ahora - uv) / 60000));
+    ultimaVal = uv.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    ultimaSub = hace < 1 ? 'recién' : hace < 60 ? `hace ${hace} min` : `hace ${Math.floor(hace / 60)} h ${hace % 60} m`;
+  }
+
+  const nDev = Number(data.count_devoluciones || 0);
+  return `
+    <div class="stats-strip">
+      <div class="stat">
+        <div class="stat-lbl">Operaciones</div>
+        <div class="stat-val">${ops}</div>
+        <div class="stat-sub">${nDev > 0 ? nDev + (nDev > 1 ? ' devoluciones' : ' devolución') : 'sin devoluciones'}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-lbl">Ticket promedio</div>
+        <div class="stat-val">${fmt(ticket)}</div>
+        <div class="stat-sub">sobre lo vendido</div>
+      </div>
+      <div class="stat">
+        <div class="stat-lbl">Última venta</div>
+        <div class="stat-val">${ultimaVal}</div>
+        <div class="stat-sub">${ultimaSub}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-lbl">Turno abierto</div>
+        <div class="stat-val">${dur}</div>
+        <div class="stat-sub">desde las ${desde}</div>
+      </div>
+    </div>`;
+}
+
+function mediosCobroHTML(data) {
+  // Ventas puras (sin ingresos/retiros/transferencias de caja): cómo pagaron los clientes
+  const items = MEDIOS_COBRO
+    .map(m => ({ ...m, val: Number(data['ventas_' + m.k] || 0), cnt: Number(data['count_' + m.k] || 0) }))
+    .filter(m => m.val > 0.009);
+  const total = items.reduce((s, m) => s + m.val, 0);
+  if (!items.length || total <= 0) {
+    return '<div class="chart-vacio">Todavía no hay cobros registrados en este turno.</div>';
+  }
+
+  const R = 62, C = 2 * Math.PI * R;
+  const gap = items.length > 1 ? 2.5 : 0;
+  let off = 0;
+  const segs = items.map(m => {
+    const len = m.val / total * C;
+    const seg = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${m.color}" stroke-width="30"
+      stroke-dasharray="${Math.max(len - gap, 1).toFixed(2)} ${C.toFixed(2)}"
+      stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)">
+      <title>${m.lbl}: ${fmt(m.val)} (${pct(m.val, total)})</title></circle>`;
+    off += len;
+    return seg;
+  }).join('');
+
+  const leyenda = items.map(m => `
+    <div class="ledger-row">
+      <span class="ledger-lbl"><span class="swatch" style="background:${m.color}"></span>${m.lbl}${cnt(m.cnt)}</span>
+      <span class="ledger-fill"></span>
+      <span class="ledger-val">${fmt(m.val)}</span>
+      <span class="leyenda-pct">${pct(m.val, total)}</span>
+    </div>`).join('');
+
+  return `
+    <div class="mix-grid">
+      <svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="Distribución de medios de cobro">${segs}</svg>
+      <div class="ledger mix-leyenda">
+        ${leyenda}
+        <div class="ledger-row bold sep">
+          <span class="ledger-lbl">Total vendido</span>
+          <span class="ledger-fill"></span>
+          <span class="ledger-val">${fmt(total)}</span>
+          <span class="leyenda-pct">100 %</span>
         </div>
       </div>
-      <div class="diferencia-box" id="diferencia-box" style="display:none;">
-        <div class="lbl form-label">Diferencia</div>
-        <div class="val" id="diferencia-val"></div>
+    </div>`;
+}
+
+function ventasPorHoraHTML(data, t) {
+  const map = {};
+  (data.ventas_por_hora || []).forEach(h => { map[h.hora] = h; });
+  const pad2 = n => String(n).padStart(2, '0');
+
+  const desde = new Date(t.abierto_en);
+  if (isNaN(desde)) return '';
+  desde.setMinutes(0, 0, 0);
+  const ahora = new Date();
+
+  // Si el turno lleva más de 24 h abierto, mostrar la ventana de las últimas 24 horas
+  const ventana = new Date(ahora);
+  ventana.setMinutes(0, 0, 0);
+  ventana.setHours(ventana.getHours() - 23);
+  const inicio = desde > ventana ? desde : ventana;
+
+  const cols = [];
+  for (let d = new Date(inicio); d <= ahora && cols.length < 24; d.setHours(d.getHours() + 1)) {
+    const key = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours());
+    const h = map[key];
+    cols.push({ lbl: pad2(d.getHours()), total: Number(h?.total || 0), cnt: Number(h?.cnt || 0) });
+  }
+
+  const max = Math.max(...cols.map(c => c.total), 0);
+  if (max <= 0) {
+    return Object.keys(map).length
+      ? '<div class="chart-vacio">Sin ventas en las últimas 24 horas.</div>'
+      : '<div class="chart-vacio">Sin ventas registradas en el turno todavía.</div>';
+  }
+
+  const barras = cols.map(c => {
+    const alto = c.total > 0 ? Math.max(4, Math.round(c.total / max * 100)) : 0;
+    return `<div class="hora-col" title="${c.lbl}:00 — ${c.cnt} op. · ${fmt(c.total)}">
+      ${c.total > 0 ? `<span class="hora-val">${fmtCompacto(c.total)}</span>` : ''}
+      <div class="hora-bar${c.total > 0 ? '' : ' vacia'}" style="height:${alto}%"></div>
+      <span class="hora-lbl">${c.lbl}</span>
+    </div>`;
+  }).join('');
+
+  return `<div class="horas-chart">${barras}</div>`;
+}
+
+function renderTurnoAbierto(data) {
+  const t = data.turno;
+  const cierres = data.cierres_parciales || [];
+  const totalRecaudado = Number(data.total_efectivo) + Number(data.total_tarjeta) +
+    Number(data.total_transferencia) + Number(data.total_cheque) + Number(data.total_mercado_pago) +
+    Number(data.total_cc);
+  const totalVentas = MEDIOS_COBRO.reduce((s, m) => s + Number(data['ventas_' + m.k] || 0), 0);
+  const efectivoEsperado = Number(t.fondo_inicial) + Number(data.total_efectivo);
+
+  let cierresHtml = '';
+  if (cierres.length) {
+    const filas = cierres.map(c => {
+      const dif = Number(c.diferencia_efectivo);
+      const difCls = dif < -0.01 ? 'negativo' : dif > 0.01 ? 'positivo' : '';
+      return `<tr>
+        <td>${fmtDt(c.registrado_en)}</td>
+        <td><span class="badge-parcial">Parcial</span></td>
+        <td>${esc(c.usuario_nombre || '—')}</td>
+        <td class="r">${fmt(c.total_efectivo)}</td>
+        <td class="r">${fmt(c.total_tarjeta)}</td>
+        <td class="r">${fmt(c.total_mercado_pago)}</td>
+        <td class="r" style="font-weight:700;${difCls === 'negativo' ? 'color:var(--rojo)' : difCls === 'positivo' ? 'color:#15803D' : ''}">
+          ${dif >= 0 ? '+' : ''}${fmt(dif)}
+        </td>
+      </tr>`;
+    }).join('');
+    cierresHtml = `
+      <div class="card">
+        <div class="card-header"><h2>Cierres parciales del turno</h2></div>
+        <div style="overflow-x:auto">
+          <table class="hist-tabla">
+            <thead><tr>
+              <th>Fecha / Hora</th><th>Tipo</th><th>Cajero</th>
+              <th class="r">Efectivo</th><th class="r">Tarjeta</th><th class="r">Mercado Pago</th><th class="r">Diferencia</th>
+            </tr></thead>
+            <tbody>${filas}</tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  $('contenido-inner').className = 'contenido-inner layout-turno';
+  $('contenido-inner').innerHTML = `
+    <div class="layout-col">
+    <div class="card">
+      <div class="card-header">
+        <h2>Turno actual — ${esc(cajaNombre)}</h2>
+        <span class="estado-pill abierto"><span class="dot"></span>Abierto</span>
       </div>
-      <div class="btn-row">
-        <button class="btn btn-ok" id="cierre-btn">Cerrar caja</button>
+      <div class="card-body">
+        <p class="form-hint" style="margin-bottom:16px">
+          Abierto por <strong>${esc(t.usuario_nombre)}</strong> · ${fmtDt(t.abierto_en)}
+        </p>
+        <div>
+          <div class="ledger">
+            <div class="ledger-row">
+              <span class="ledger-lbl">Fondo inicial</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(t.fondo_inicial)}</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-lbl">Efectivo${cnt(data.count_efectivo)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_efectivo)}</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-lbl">Tarjeta${cnt(data.count_tarjeta)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_tarjeta)}</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-lbl">Transferencia${cnt(data.count_transferencia)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_transferencia)}</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-lbl">Cheque${cnt(data.count_cheque)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_cheque)}</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-lbl">Mercado Pago${cnt(data.count_mercado_pago)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_mercado_pago)}</span>
+            </div>
+            ${data.total_cc > 0 ? `<div class="ledger-row">
+              <span class="ledger-lbl">Cta. Cte.${cnt(data.count_cc)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(data.total_cc)}</span>
+            </div>` : ''}
+            ${data.count_mixto > 0 ? `<div class="ledger-row">
+              <span class="ledger-lbl">Pago mixto${cnt(data.count_mixto)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val" style="color:var(--gris3);font-size:11px">desglosado arriba</span>
+            </div>` : ''}
+            ${data.total_ingresos > 0 ? `<div class="ledger-row" style="color:#15803D">
+              <span class="ledger-lbl" style="color:#15803D">+ Ingresos de caja</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val" style="color:#15803D">+${fmt(data.total_ingresos)}</span>
+            </div>` : ''}
+            ${data.total_retiros > 0 ? `<div class="ledger-row" style="color:var(--rojo)">
+              <span class="ledger-lbl" style="color:var(--rojo)">− Retiros de caja</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val" style="color:var(--rojo)">-${fmt(data.total_retiros)}</span>
+            </div>` : ''}
+            ${data.count_devoluciones > 0 ? `<div class="ledger-row" style="color:var(--rojo)">
+              <span class="ledger-lbl" style="color:var(--rojo)">Devoluciones${cnt(data.count_devoluciones)}</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val" style="color:var(--rojo)">-${fmt(data.total_devoluciones)}</span>
+            </div>` : ''}
+            <div class="ledger-row bold sep">
+              <span class="ledger-lbl">Total recaudado</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val">${fmt(totalRecaudado)}</span>
+            </div>
+            <div class="ledger-row accent" style="margin-top:6px">
+              <span class="ledger-lbl" style="color:var(--azul);font-weight:600">Efectivo esperado en caja</span>
+              <span class="ledger-fill"></span>
+              <span class="ledger-val" style="color:var(--azul)">${fmt(efectivoEsperado)}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  `;
 
-  $('cierre-contado').addEventListener('input', () => actualizarDiferencia(esperado));
-  $('cierre-btn').addEventListener('click', () => cerrarCaja(t.id));
+    <div class="acciones">
+      <button class="accion-btn" id="btn-x">
+        <span class="kbd">X</span>
+        <div class="accion-lbl">
+          <strong>Cierre Parcial</strong>
+          <span>Cambio de cajero — la caja sigue abierta</span>
+        </div>
+      </button>
+      <button class="accion-btn danger" id="btn-z">
+        <span class="kbd">Z</span>
+        <div class="accion-lbl">
+          <strong>Cierre Diario</strong>
+          <span>Cierra el turno definitivamente</span>
+        </div>
+      </button>
+    </div>
+    </div>
+
+    <div class="layout-col">
+      ${statsStripHTML(data, t, totalVentas)}
+      <div class="card">
+        <div class="card-header"><h2>Medios de cobro del turno</h2></div>
+        <div class="card-body">${mediosCobroHTML(data)}</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Ventas por hora</h2></div>
+        <div class="card-body" style="padding-top:6px">${ventasPorHoraHTML(data, t)}</div>
+      </div>
+    </div>
+
+    ${cierresHtml ? `<div class="layout-full">${cierresHtml}</div>` : ''}`;
+
+  $('btn-x').addEventListener('click', () => abrirModal('parcial'));
+  $('btn-z').addEventListener('click', () => abrirModal('total'));
 }
 
-function actualizarDiferencia(esperado) {
-  const contado = parseFloat($('cierre-contado').value);
-  const box = $('diferencia-box');
-  if (isNaN(contado)) { box.style.display = 'none'; return; }
-  const dif = contado - esperado;
-  box.style.display = 'block';
-  box.className = 'diferencia-box ' + (Math.abs(dif) < 0.01 ? 'ok' : (dif < 0 ? 'falta' : 'sobra'));
-  $('diferencia-val').textContent = (dif >= 0 ? '+' : '') + fmt(dif) + (Math.abs(dif) < 0.01 ? ' (sin diferencia)' : (dif < 0 ? ' (falta)' : ' (sobra)'));
+// ── Alerta facturas sin CAE ─────────────────────────────────
+let _alertaCaeTipo = null;
+
+async function verificarFacturasSinCae() {
+  if (!turnoActualId) return [];
+  try {
+    const r = await fetch(`${API}/ventas?turno_id=${turnoActualId}&sin_cae=1&limit=50`);
+    const d = await r.json();
+    return Array.isArray(d) ? d : [];
+  } catch { return []; }
 }
 
-async function cerrarCaja(turnoId) {
-  const efectivo_contado = parseFloat($('cierre-contado').value);
-  if (isNaN(efectivo_contado) || efectivo_contado < 0) { toast('Efectivo contado inválido', 'err'); return; }
+function mostrarAlertaCae(facturas, tipoCierre) {
+  _alertaCaeTipo = tipoCierre;
 
-  $('cierre-btn').disabled = true;
-  const res = await fetch(`${API}/caja-turnos/${turnoId}/cerrar`, {
+  const filas = facturas.map(f => {
+    const estado = f.afip_error
+      ? `<span style="color:#B91C1C;font-size:11px">${esc(String(f.afip_error).substring(0, 80))}${f.afip_error.length > 80 ? '…' : ''}</span>`
+      : `<span style="color:#9B9590;font-size:11px">Sin intentar</span>`;
+    return `<tr>
+      <td style="padding:6px 10px;border-bottom:1px solid var(--color-bg-alt);font-size:12px">${esc(f.tipo_comprobante)}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid var(--color-bg-alt);font-size:12px;font-variant-numeric:tabular-nums">N°${f.numero}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid var(--color-bg-alt);font-size:12px;text-align:right;font-variant-numeric:tabular-nums">${fmt(f.total)}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid var(--color-bg-alt)">${estado}</td>
+    </tr>`;
+  }).join('');
+
+  $('alerta-cae-body').innerHTML = `
+    <table style="width:100%;border-collapse:collapse">
+      <thead>
+        <tr style="background:var(--color-bg-alt)">
+          <th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#666;border-bottom:1px solid var(--borde-fuerte)">Tipo</th>
+          <th style="padding:7px 10px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#666;border-bottom:1px solid var(--borde-fuerte)">Número</th>
+          <th style="padding:7px 10px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#666;border-bottom:1px solid var(--borde-fuerte)">Total</th>
+          <th style="padding:7px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#666;border-bottom:1px solid var(--borde-fuerte)">Estado AFIP</th>
+        </tr>
+      </thead>
+      <tbody>${filas}</tbody>
+    </table>`;
+
+  $('alerta-cae-overlay').classList.add('visible');
+}
+
+function cerrarAlertaCae() {
+  $('alerta-cae-overlay').classList.remove('visible');
+  _alertaCaeTipo = null;
+}
+
+$('alerta-cae-cancelar').addEventListener('click', cerrarAlertaCae);
+$('alerta-cae-ir-ventas').addEventListener('click', () => {
+  window.location.href = window.APP_CONFIG.POS_BASE + '/ventas.html';
+});
+$('alerta-cae-forzar').addEventListener('click', () => {
+  const tipo = _alertaCaeTipo || 'total';
+  cerrarAlertaCae();
+  _abrirModalSinCheck(tipo);
+});
+
+// ── Modal de cierre ────────────────────────────────────────
+let pasoActual = 1;
+let datosIngresados = {};
+
+async function abrirModal(tipo) {
+  const pendientes = await verificarFacturasSinCae();
+  if (pendientes.length > 0) {
+    mostrarAlertaCae(pendientes, tipo);
+    return;
+  }
+  _abrirModalSinCheck(tipo);
+}
+
+async function _abrirModalSinCheck(tipo) {
+  modalTipo       = tipo;
+  periodoData     = null;
+  pasoActual      = 1;
+  datosIngresados = {};
+
+  $('modal-titulo').textContent = tipo === 'parcial' ? 'Cierre Parcial (X)' : 'Cierre Diario (Z)';
+  $('modal-subtitulo').textContent = tipo === 'parcial'
+    ? 'Corte de turno — la caja continua abierta.'
+    : 'Cierre definitivo del turno.';
+  $('modal-body').innerHTML = '<p class="form-hint">Cargando&hellip;</p>';
+  $('modal-overlay').classList.add('visible');
+  actualizarStepper();
+
+  const url = tipo === 'parcial'
+    ? `${API}/caja-turnos/${turnoActualId}/periodo`
+    : `${API}/caja-turnos/actual?caja_id=${cajaId}`;
+
+  try {
+    const res  = await fetch(url);
+    const data = await res.json();
+
+    if (tipo === 'total') {
+      const t = data.turno;
+      periodoData = {
+        turno_id:            t.id,
+        periodo_desde:       t.abierto_en,
+        fondo_periodo:       Number(t.fondo_inicial),
+        efectivo_esperado:   Number(t.fondo_inicial) + Number(data.total_efectivo || 0),
+        total_efectivo:      Number(data.total_efectivo      || 0),
+        total_tarjeta:       Number(data.total_tarjeta       || 0),
+        total_transferencia: Number(data.total_transferencia || 0),
+        total_cheque:        Number(data.total_cheque        || 0),
+        total_mercado_pago:  Number(data.total_mercado_pago  || 0),
+        total_cc:            Number(data.total_cc            || 0),
+        total_ingresos:      Number(data.total_ingresos      || 0),
+        total_retiros:       Number(data.total_retiros       || 0),
+        total_devoluciones:  Number(data.total_devoluciones  || 0),
+        count_efectivo:      data.count_efectivo,
+        count_tarjeta:       data.count_tarjeta,
+        count_transferencia: data.count_transferencia,
+        count_cheque:        data.count_cheque,
+        count_mercado_pago:  data.count_mercado_pago,
+        count_cc:            data.count_cc,
+        count_mixto:         data.count_mixto,
+        count_total:         data.count_total,
+        count_devoluciones:  data.count_devoluciones,
+      };
+    } else {
+      periodoData = {
+        ...data,
+        total_efectivo:      Number(data.total_efectivo      || 0),
+        total_tarjeta:       Number(data.total_tarjeta       || 0),
+        total_transferencia: Number(data.total_transferencia || 0),
+        total_cheque:        Number(data.total_cheque        || 0),
+        total_mercado_pago:  Number(data.total_mercado_pago  || 0),
+        total_cc:            Number(data.total_cc            || 0),
+        total_ingresos:      Number(data.total_ingresos      || 0),
+        total_retiros:       Number(data.total_retiros       || 0),
+        total_devoluciones:  Number(data.total_devoluciones  || 0),
+      };
+    }
+
+    renderPaso1();
+  } catch (_) {
+    $('modal-body').innerHTML = '<p class="form-hint" style="color:var(--rojo)">Error al cargar los totales. Intent&aacute; de nuevo.</p>';
+  }
+}
+
+function actualizarStepper() {
+  document.querySelectorAll('#modal-stepper .step').forEach(el => {
+    const n = parseInt(el.dataset.step);
+    el.classList.remove('active', 'done');
+    if (n === pasoActual) el.classList.add('active');
+    else if (n < pasoActual) el.classList.add('done');
+  });
+  $('modal-btn-atras').style.display     = pasoActual > 1 ? '' : 'none';
+  $('modal-btn-siguiente').style.display = pasoActual < 3 ? '' : 'none';
+  $('modal-btn-confirmar').style.display = pasoActual === 3 ? '' : 'none';
+}
+
+// ── Paso 1: tabla de arqueo ───────────────────────────────
+function renderPaso1() {
+  const d = periodoData;
+
+  // Filas de posnet/tarjeta
+  const tarjetaFilas = terminalesPostnet.length
+    ? `<tr class="arqueo-group">
+        <td colspan="3">
+          <span class="am-sub">Posnet / Tarjeta</span>
+          <span class="am-hint">&nbsp;&mdash;&nbsp;Sistema registra <strong>${fmt(d.total_tarjeta)}</strong> en total entre todas las terminales</span>
+        </td>
+      </tr>
+      ${terminalesPostnet.map((t, i) => `
+      <tr>
+        <td style="padding-left:28px"><div class="am-lbl">${esc(t.nombre || t)}</div></td>
+        <td class="r am-sis">—</td>
+        <td><input class="arqueo-input" id="posnet-${i}" type="number" min="0" step="0.01" placeholder="0,00"></td>
+      </tr>`).join('')}`
+    : `<tr>
+        <td><div class="am-lbl">Tarjeta</div></td>
+        <td class="r am-sis">${fmt(d.total_tarjeta)}</td>
+        <td><input class="arqueo-input" id="tarjeta-contado" type="number" min="0" step="0.01" placeholder="0,00"></td>
+      </tr>`;
+
+  $('modal-body').innerHTML = `
+    <table class="arqueo-table">
+      <thead>
+        <tr>
+          <th>Medio de pago</th>
+          <th class="r">Sistema</th>
+          <th class="r">Contado hoy</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <div class="am-lbl">Efectivo</div>
+            <div class="am-hint">Esperado en caja: <strong>${fmt(d.efectivo_esperado)}</strong></div>
+          </td>
+          <td class="r am-sis">${fmt(d.total_efectivo)}</td>
+          <td><input class="arqueo-input" id="ef-contado" type="number" min="0" step="0.01" placeholder="0,00" autocomplete="off"></td>
+        </tr>
+        ${tarjetaFilas}
+        <tr>
+          <td><div class="am-lbl">Transferencia</div></td>
+          <td class="r am-sis">${fmt(d.total_transferencia)}</td>
+          <td><input class="arqueo-input" id="transf-contado" type="number" min="0" step="0.01" placeholder="0,00"></td>
+        </tr>
+        <tr>
+          <td><div class="am-lbl">QR Mercado Pago</div></td>
+          <td class="r am-sis">${fmt(d.total_mercado_pago)}</td>
+          <td><input class="arqueo-input" id="mp-contado" type="number" min="0" step="0.01" placeholder="0,00"></td>
+        </tr>
+        <tr>
+          <td><div class="am-lbl">Cheques</div></td>
+          <td class="r am-sis">${fmt(d.total_cheque)}</td>
+          <td><input class="arqueo-input" id="cheques-rec" type="number" min="0" step="0.01" placeholder="0,00"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div>
+      <div class="ms-titulo">Observaciones</div>
+      <textarea id="obs-cierre" rows="3"
+        style="width:100%;padding:8px 10px;font-size:12px;font-family:inherit;resize:vertical;box-sizing:border-box;color:var(--neo-text)"
+        placeholder="Notas del cajero, incidentes, diferencias&hellip;">${esc(datosIngresados.observaciones || '')}</textarea>
+    </div>
+    ${modalTipo !== 'parcial' ? `
+    <div style="margin-top:14px;padding:12px 14px;border:1px solid var(--borde-fuerte);border-radius:0;background:#fff">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--neo-text-3);margin-bottom:8px">Fondo para próximo turno</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input class="arqueo-input" id="fondo-siguiente-input" type="number" min="0" step="0.01"
+               style="max-width:140px"
+               value="${(datosIngresados.fondo_siguiente ?? periodoData.fondo_periodo).toFixed(2)}">
+        <span style="font-size:11px;color:var(--gris3)">¿Cuánto dejás en el cajón? (default: ${fmt(periodoData.fondo_periodo)})</span>
+      </div>
+    </div>` : ''}`;
+
+  // Pre-fill si vuelve del paso 2
+  if (datosIngresados.efectivo_contado !== undefined) {
+    $('ef-contado').value = datosIngresados.efectivo_contado.toFixed(2);
+    if ($('transf-contado'))  $('transf-contado').value  = (datosIngresados.transf_contado  || 0).toFixed(2);
+    if ($('mp-contado'))      $('mp-contado').value      = (datosIngresados.mp_contado      || 0).toFixed(2);
+    if ($('cheques-rec'))     $('cheques-rec').value     = (datosIngresados.cheques         || 0).toFixed(2);
+    if ($('tarjeta-contado')) $('tarjeta-contado').value = (datosIngresados.tarjeta_contado || 0).toFixed(2);
+    terminalesPostnet.forEach((_, i) => {
+      const el = $(`posnet-${i}`);
+      if (el && datosIngresados.posnet_cierres?.[i]) el.value = datosIngresados.posnet_cierres[i].monto.toFixed(2);
+    });
+  }
+
+  // Enter avanza al siguiente input
+  const efEl     = $('ef-contado');
+  const allInputs = $('modal-body').querySelectorAll('.arqueo-input');
+  allInputs.forEach((inp, idx) => {
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); allInputs[idx + 1]?.focus(); }
+    });
+  });
+
+  setTimeout(() => efEl.focus(), 60);
+}
+
+function irPaso2() {
+  const ef = parseFloat($('ef-contado').value);
+  if (isNaN(ef) || ef < 0) { toast('Ingresá el efectivo contado', 'err'); return false; }
+
+  const tarjetaContado = terminalesPostnet.length
+    ? terminalesPostnet.reduce((s, _, i) => s + (parseFloat($(`posnet-${i}`)?.value) || 0), 0)
+    : (parseFloat($('tarjeta-contado')?.value) || 0);
+
+  const posnet_cierres = terminalesPostnet.map((t, i) => ({
+    nombre: t.nombre || t,
+    monto:  parseFloat($(`posnet-${i}`)?.value) || 0,
+  }));
+
+  let fondo_siguiente;
+  if (modalTipo === 'parcial') {
+    fondo_siguiente = ef;  // parcial: el cajón queda con todo (cambia el cajero, no se retira nada)
+  } else {
+    const fondoRaw = parseFloat($('fondo-siguiente-input')?.value);
+    fondo_siguiente = isNaN(fondoRaw) ? periodoData.fondo_periodo : Math.max(0, fondoRaw);
+    if (fondo_siguiente > ef + 0.01) {
+      toast('El fondo no puede ser mayor al efectivo contado', 'err');
+      return false;
+    }
+  }
+
+  datosIngresados = {
+    efectivo_contado:  ef,
+    fondo_siguiente,
+    tarjeta_contado:   tarjetaContado,
+    transf_contado:    parseFloat($('transf-contado')?.value) || 0,
+    mp_contado:        parseFloat($('mp-contado')?.value)     || 0,
+    cheques:           parseFloat($('cheques-rec')?.value)    || 0,
+    depositos:         parseFloat($('depositos-rec')?.value)  || 0,
+    posnet_cierres,
+    observaciones:     $('obs-cierre')?.value?.trim() || null,
+  };
+
+  pasoActual = 2;
+  actualizarStepper();
+  renderPaso2();
+  return true;
+}
+
+// ── Paso 2: comparacion sistema vs contado ────────────────
+function renderPaso2() {
+  const d  = periodoData;
+  const di = datosIngresados;
+
+  // Para efectivo usa esperado (fondo + ventas) no solo ventas
+  const filasCmp = [
+    { lbl: 'Efectivo',        sis: d.efectivo_esperado,   cnt: di.efectivo_contado },
+    { lbl: 'Tarjeta',         sis: d.total_tarjeta,       cnt: di.tarjeta_contado  },
+    { lbl: 'Transferencia',   sis: d.total_transferencia, cnt: di.transf_contado   },
+    { lbl: 'QR Mercado Pago', sis: d.total_mercado_pago,  cnt: di.mp_contado       },
+    { lbl: 'Cheques',         sis: d.total_cheque,        cnt: di.cheques          },
+  ].filter(f => f.sis > 0.009 || f.cnt > 0.009);
+
+  const totalEsp = filasCmp.reduce((s, f) => s + f.sis, 0);
+  const totalCnt = filasCmp.reduce((s, f) => s + f.cnt, 0);
+  const totalDif = totalCnt - totalEsp;
+  const hasDifTotal  = Math.abs(totalDif) >= 0.01;
+  const fondoLabel   = modalTipo === 'parcial' ? 'El siguiente cajero recibe en caja' : 'Fondo para próximo turno';
+  const fondoVal     = di.fondo_siguiente;
+  const retiro       = modalTipo !== 'parcial' ? Math.max(0, di.efectivo_contado - di.fondo_siguiente) : 0;
+
+  const rowsCmpHtml = filasCmp.map(f => {
+    const dif    = f.cnt - f.sis;
+    const hasDif = Math.abs(dif) >= 0.01;
+    const difCls = hasDif ? (dif < 0 ? 'cmp-falta' : 'cmp-ok') : '';
+    const difTxt = hasDif
+      ? `<span class="${difCls}" style="font-size:14px;font-weight:700">${(dif > 0 ? '+' : '') + fmt(dif)}</span>`
+      : `<span style="color:var(--gris2);font-size:12px">&mdash;</span>`;
+    return `<tr>
+      <td style="padding:9px 10px;font-size:13px;font-weight:600">${f.lbl}</td>
+      <td class="r" style="padding:9px 10px;font-size:13px;color:var(--gris3);font-variant-numeric:tabular-nums">${fmt(f.sis)}</td>
+      <td class="r" style="padding:9px 10px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums">${fmt(f.cnt)}</td>
+      <td class="r" style="padding:9px 10px">${difTxt}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--gris3);padding:16px">Sin movimientos en este per&iacute;odo.</td></tr>';
+
+  $('modal-body').innerHTML = `
+    <table class="cmp-table">
+      <thead><tr>
+        <th>Medio de pago</th>
+        <th class="r">Esperado</th>
+        <th class="r">Contado</th>
+        <th class="r">Diferencia</th>
+      </tr></thead>
+      <tbody>${rowsCmpHtml}</tbody>
+      <tfoot>
+        <tr style="border-top:2px solid var(--borde);background:var(--gris1)">
+          <td style="padding:9px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gris3)">Total</td>
+          <td class="r" style="padding:9px 10px;font-size:13px;color:var(--gris3);font-variant-numeric:tabular-nums">${fmt(totalEsp)}</td>
+          <td class="r" style="padding:9px 10px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums">${fmt(totalCnt)}</td>
+          <td class="r" style="padding:9px 10px">
+            ${hasDifTotal
+              ? `<span class="${totalDif < 0 ? 'cmp-falta' : 'cmp-ok'}" style="font-size:15px;font-weight:700">${(totalDif > 0 ? '+' : '') + fmt(totalDif)}</span>`
+              : `<span style="color:var(--gris3);font-size:12px">Sin diferencias</span>`}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+    ${hasDifTotal ? `
+    <div class="dif-total ${totalDif < 0 ? 'falta' : 'ok'}">
+      <span class="dt-lbl">${totalDif < 0 ? 'Falta en el arqueo' : 'Sobra en el arqueo'}</span>
+      <span class="dt-val">${(totalDif > 0 ? '+' : '') + fmt(totalDif)}</span>
+    </div>` : ''}
+    <div class="rep-row" style="padding-top:10px">
+      <span class="rep-lbl">${fondoLabel}</span>
+      <span class="rep-val ${fondoVal > 0.009 ? 'cmp-ok' : ''}">${fmt(fondoVal)}</span>
+    </div>
+    ${retiro > 0.009 ? `<div class="rep-row">
+      <span class="rep-lbl" style="color:var(--gris3)">Sale del cajón</span>
+      <span class="rep-val" style="color:var(--gris3)">${fmt(retiro)}</span>
+    </div>` : ''}`;
+}
+
+// ── Paso 3: reporte final ─────────────────────────────────
+function renderPaso3() {
+  const d  = periodoData;
+  const di = datosIngresados;
+
+  // Reutiliza la misma lógica de totales del paso 2
+  const filasCmp = [
+    { sis: d.efectivo_esperado,   cnt: di.efectivo_contado },
+    { sis: d.total_tarjeta,       cnt: di.tarjeta_contado  },
+    { sis: d.total_transferencia, cnt: di.transf_contado   },
+    { sis: d.total_mercado_pago,  cnt: di.mp_contado       },
+    { sis: d.total_cheque,        cnt: di.cheques          },
+  ].filter(f => f.sis > 0.009 || f.cnt > 0.009);
+
+  const totalEsp    = filasCmp.reduce((s, f) => s + f.sis, 0);
+  const totalCnt    = filasCmp.reduce((s, f) => s + f.cnt, 0);
+  const totalDif    = totalCnt - totalEsp;
+  const hasDifTotal = Math.abs(totalDif) >= 0.01;
+  const fondoLabel  = modalTipo === 'parcial' ? 'El siguiente cajero recibe en caja' : 'Fondo para próximo turno';
+  const fondoVal    = di.fondo_siguiente;
+  const retiro      = modalTipo !== 'parcial' ? Math.max(0, di.efectivo_contado - di.fondo_siguiente) : 0;
+
+  $('modal-body').innerHTML = `
+    <div>
+      <div class="ms-titulo">Resumen del turno</div>
+      <div style="display:flex;flex-direction:column">
+        <div class="rep-row"><span class="rep-lbl">Caja</span><span class="rep-val">${esc(cajaNombre)}</span></div>
+        <div class="rep-row"><span class="rep-lbl">Per&iacute;odo desde</span><span class="rep-val">${fmtDt(d.periodo_desde)}</span></div>
+        <div class="rep-row"><span class="rep-lbl">Total operaciones</span><span class="rep-val">${Number(d.count_total || 0)}</span></div>
+        <div class="rep-row"><span class="rep-lbl">Total recaudado</span><span class="rep-val" style="font-size:14px;font-weight:700">${fmt(totalCnt)}</span></div>
+      </div>
+    </div>
+    ${hasDifTotal ? `
+    <div class="dif-total ${totalDif < 0 ? 'falta' : 'ok'}">
+      <span class="dt-lbl">${totalDif < 0 ? 'Falta en el arqueo' : 'Sobra en el arqueo'}</span>
+      <span class="dt-val">${(totalDif > 0 ? '+' : '') + fmt(totalDif)}</span>
+    </div>` : `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1.5px solid var(--borde);border-radius:6px;background:var(--gris1)">
+      <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gris3)">Arqueo</span>
+      <span style="font-size:13px;color:var(--gris3)">Sin diferencias</span>
+    </div>`}
+    <div style="display:flex;flex-direction:column">
+      <div class="rep-row bold" style="padding-top:10px">
+        <span class="rep-lbl">${fondoLabel}</span>
+        <span class="rep-val ${fondoVal > 0.009 ? 'cmp-ok' : ''}">${fmt(fondoVal)}</span>
+      </div>
+      ${retiro > 0.009 ? `<div class="rep-row">
+        <span class="rep-lbl" style="color:var(--gris3)">Sale del cajón</span>
+        <span class="rep-val" style="color:var(--gris3)">${fmt(retiro)}</span>
+      </div>` : ''}
+    </div>
+    ${di.observaciones ? `<div>
+      <div class="ms-titulo">Observaciones</div>
+      <p style="font-size:13px;color:var(--gris3);line-height:1.6;white-space:pre-wrap">${esc(di.observaciones)}</p>
+    </div>` : ''}`;
+}
+
+function avanzarPaso() {
+  if (pasoActual === 1) { irPaso2(); }
+  else if (pasoActual === 2) { pasoActual = 3; actualizarStepper(); renderPaso3(); }
+}
+
+function retrocederPaso() {
+  if (pasoActual === 2) { pasoActual = 1; actualizarStepper(); renderPaso1(); }
+  else if (pasoActual === 3) { pasoActual = 2; actualizarStepper(); renderPaso2(); }
+}
+
+async function confirmarCierre() {
+  const di  = datosIngresados;
+  const btn = $('modal-btn-confirmar');
+  btn.disabled    = true;
+  btn.textContent = 'Cerrando…';
+
+  const posnet_cierres = di.posnet_cierres?.filter(p => p.monto > 0);
+
+  const body = {
+    efectivo_contado:     di.efectivo_contado,
+    cheques_recibidos:    di.cheques    || null,
+    depositos_recibidos:  di.depositos  || null,
+    posnet_cierres:       posnet_cierres?.length
+      ? posnet_cierres
+      : (di.tarjeta_contado > 0 ? [{ nombre: 'Tarjeta', monto: di.tarjeta_contado }] : null),
+    mercado_pago_contado: di.mp_contado || null,
+    fondo_siguiente:      di.fondo_siguiente,
+    observaciones:        di.observaciones,
+  };
+
+  const url = modalTipo === 'parcial'
+    ? `${API}/caja-turnos/${turnoActualId}/cierre-parcial`
+    : `${API}/caja-turnos/${turnoActualId}/cerrar`;
+
+  const res  = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ efectivo_contado }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) { toast(data.error || 'Error al cerrar la caja', 'err'); $('cierre-btn').disabled = false; return; }
 
-  toast('Caja cerrada');
+  if (!res.ok) {
+    toast(data.error || 'Error al registrar el cierre', 'err');
+    btn.disabled    = false;
+    btn.textContent = 'Confirmar cierre';
+    return;
+  }
+
+  cerrarModal();
+  toast(modalTipo === 'parcial' ? 'Cierre parcial registrado' : 'Caja cerrada');
   cargar();
 }
 
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+function cerrarModal() {
+  $('modal-overlay').classList.remove('visible');
+  modalTipo       = null;
+  periodoData     = null;
+  pasoActual      = 1;
+  datosIngresados = {};
 }
 
-function actualizarFecha() {
-  const f = $('fecha-hora');
-  if (f) f.textContent = new Date().toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' });
-}
-actualizarFecha();
-setInterval(actualizarFecha, 30000);
+// ── Eventos ──────────────────────────────────────────────
+$('modal-close').addEventListener('click',         cerrarModal);
+$('modal-btn-cancelar').addEventListener('click',  cerrarModal);
+$('modal-btn-siguiente').addEventListener('click', avanzarPaso);
+$('modal-btn-atras').addEventListener('click',     retrocederPaso);
+$('modal-btn-confirmar').addEventListener('click', confirmarCierre);
+overlayAutoClose($('modal-overlay'), cerrarModal);
+
+document.addEventListener('keydown', e => {
+  const tag          = document.activeElement?.tagName;
+  const modalVisible = $('modal-overlay').classList.contains('visible');
+  if (!modalVisible && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
+  if (modalVisible) { if (e.key === 'Escape') cerrarModal(); return; }
+  if ((e.key === 'x' || e.key === 'X') && turnoActualId) { e.preventDefault(); abrirModal('parcial'); }
+  if ((e.key === 'z' || e.key === 'Z') && turnoActualId) { e.preventDefault(); abrirModal('total'); }
+});
 
 cargar();
+
+// Cuando el admin cambia la caja en el nav, recargamos la vista
+const _navCajaOp = document.getElementById('nav-caja-op');
+if (_navCajaOp) {
+  _navCajaOp.addEventListener('change', cargar);
+  // Cuando auth.js puebla el select (fetch asíncrono), corregir subtítulo y nombre
+  new MutationObserver(() => {
+    if (_navCajaOp.options.length > 0) {
+      const opt = _navCajaOp.options[_navCajaOp.selectedIndex];
+      cajaNombre = opt?.text || '';
+      const phSub = $('ph-caja-sub');
+      if (phSub && cajaNombre) phSub.textContent = cajaNombre;
+    }
+  }).observe(_navCajaOp, { childList: true });
+}
+
+// Refresco periódico del tablero (solo con turno abierto y sin el modal en uso)
+setInterval(() => {
+  if (turnoActualId && !$('modal-overlay').classList.contains('visible')) cargar();
+}, 60000);
 </script>
 </body>
 </html>

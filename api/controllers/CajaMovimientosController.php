@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../helpers/Sucursal.php';
+
 class CajaMovimientosController {
 
     private function turnoAbierto(int $caja_id): array {
@@ -39,12 +41,14 @@ class CajaMovimientosController {
         if (!$usuario) json(401, ['error' => 'Usuario no identificado']);
 
         $turno = $this->turnoAbierto($caja_id);
+        $sucursal_id = Sucursal::deCaja($caja_id);
+        Sucursal::requireOperativa($sucursal_id);
 
         $stmt = DB::get()->prepare("
-            INSERT INTO caja_movimientos (turno_id, tipo, medio_pago, medio_pago_destino, monto, motivo, usuario_id, creado_en)
-            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+            INSERT INTO caja_movimientos (sucursal_id, turno_id, tipo, medio_pago, medio_pago_destino, monto, motivo, usuario_id, creado_en)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
         ");
-        $stmt->execute([$turno['id'], $tipo, $medio_pago, $medio_pago_destino, $monto, $motivo, $usuario['id']]);
+        $stmt->execute([$sucursal_id, $turno['id'], $tipo, $medio_pago, $medio_pago_destino, $monto, $motivo, $usuario['id']]);
 
         json(201, ['id' => (int)DB::get()->lastInsertId()]);
     }
@@ -63,7 +67,7 @@ class CajaMovimientosController {
         $mov = $stmt->fetch();
         if (!$mov) json(404, ['error' => 'Movimiento no encontrado']);
 
-        if (!Auth::esAdmin()) {
+        if (!Auth::puede('cajas_todas')) {
             $caja_id = isset($_GET['caja_id']) && is_numeric($_GET['caja_id']) ? (int)$_GET['caja_id'] : null;
             if (!$caja_id || $caja_id !== (int)$mov['caja_id']) {
                 json(403, ['error' => 'Solo podés eliminar movimientos de la caja que estás operando']);
@@ -74,14 +78,38 @@ class CajaMovimientosController {
             json(409, ['error' => 'No se puede eliminar un movimiento de un turno ya cerrado']);
         }
 
+        // Un retiro que corresponde a un gasto no se borra suelto: el gasto
+        // quedaría marcado "de caja" sin su retiro y la ganancia y el arqueo
+        // dejarían de coincidir. Se anula desde Servicios y gastos, que borra
+        // el retiro y el gasto juntos.
+        try {
+            $g = DB::get()->prepare("SELECT id FROM gastos WHERE caja_movimiento_id = ? AND estado = 'activo'");
+            $g->execute([$id]);
+            if ($g->fetch()) {
+                json(409, ['error' => 'Este retiro corresponde a un gasto. Anulalo desde Servicios y gastos.']);
+            }
+        } catch (\PDOException $e) {
+            // Tabla `gastos` inexistente (migración pendiente): no hay gasto que proteger.
+        }
+
         DB::get()->prepare("DELETE FROM caja_movimientos WHERE id = ?")->execute([$id]);
         json(200, ['ok' => true]);
     }
 
     public function listar(): void {
         $caja_id = isset($_GET['caja_id']) && is_numeric($_GET['caja_id']) ? (int)$_GET['caja_id'] : null;
-        if (!Auth::esAdmin() && !$caja_id) {
+        if (!Auth::puede('cajas_todas') && !$caja_id) {
             json(400, ['error' => 'caja_id requerido']);
+        }
+
+        // Sin 'cajas_todas' solo se ven movimientos de cajas de tipo 'venta'
+        if ($caja_id && !Auth::puede('cajas_todas')) {
+            $chk = DB::get()->prepare("SELECT tipo FROM cajas WHERE id = ? AND activo = 1");
+            $chk->execute([$caja_id]);
+            $caja = $chk->fetch();
+            if (!$caja || $caja['tipo'] !== 'venta') {
+                json(403, ['error' => 'Acceso denegado']);
+            }
         }
 
         $where  = [];
@@ -89,6 +117,7 @@ class CajaMovimientosController {
         if ($caja_id)               { $where[] = 't.caja_id = ?';     $params[] = $caja_id; }
         if (!empty($_GET['desde'])) { $where[] = 'm.creado_en >= ?';  $params[] = $_GET['desde'] . ' 00:00:00'; }
         if (!empty($_GET['hasta'])) { $where[] = 'm.creado_en <= ?';  $params[] = $_GET['hasta'] . ' 23:59:59'; }
+        if (!empty($_GET['sucursal_id']) && is_numeric($_GET['sucursal_id'])) { $where[] = 'c.sucursal_id = ?'; $params[] = (int)$_GET['sucursal_id']; }
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
         $stmt = DB::get()->prepare("

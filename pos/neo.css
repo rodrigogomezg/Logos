@@ -1,0 +1,1150 @@
+/* ===================================================================
+   Logos POS — Design System v2.0 (identidad de marca)
+   Paleta: navy #163B66 | dorado #E8B94C | marfil #F7F5EF
+   Estilo: plano, sobrio, sin gradientes ni sombras decorativas.
+   El rojo y el verde quedan reservados a usos semánticos.
+=================================================================== */
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   1. TOKENS CSS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+:root {
+  /* ── Paleta de marca ── */
+  --color-primary:      #163B66;  /* navy — marca, navegación, foco */
+  --color-primary-dark: #0F2A4A;  /* navy oscuro — header, hover */
+  --color-accent:       #E8B94C;  /* dorado — SOLO acción principal */
+  --color-accent-h:     #D9A83B;  /* dorado hover */
+  --color-bg:           #F7F5EF;  /* fondo general */
+  --color-bg-alt:       #EFEBE1;  /* fondo alternativo / filas pares */
+  --color-ink:          #232323;  /* texto principal */
+  --color-danger:       #e74c3c;  /* semántico — no tocar */
+  --color-success:      #27ae60;  /* semántico — no tocar */
+
+  /* ── Derivados (tintes y líneas) ── */
+  --primary-soft:   rgba(22, 59, 102, .06);  /* hover / selección suave */
+  --primary-soft-2: rgba(22, 59, 102, .12);  /* selección marcada / badges */
+  --primary-line:   rgba(22, 59, 102, .30);  /* separadores con acento */
+  --borde:          #E4DFD3;                 /* divisor suave */
+  --borde-fuerte:   #D5D0CA;                 /* borde de cajas e inputs */
+
+  /* ── Remapeo de variables legacy ── */
+  --azul:   var(--color-primary);
+  --azul-h: var(--color-primary-dark);
+  --verde:  var(--color-success);
+  --rojo:   var(--color-danger);
+  --gris1:  var(--color-bg);
+  --gris2:  var(--color-bg-alt);
+  --gris3:  #9B9590;
+  --texto:  var(--color-ink);
+  --fs-sm:  12px;
+
+  /* ── Superficies neo (remapeadas) ── */
+  --neo-bg:       var(--color-bg);
+  --neo-bg-deep:  var(--color-bg-alt);
+
+  /* Restos del sistema de sombras: --neo-sl/--neo-sd solo se usan ya
+     como color de scrollbars y separadores */
+  --neo-sl: #ffffff;
+  --neo-sd: #C9C2B4;
+
+  /* Sombras neomórficas neutralizadas. Se usan como
+     "0 0 0 0 transparent" (y no "none") porque muchas páginas las
+     componen en listas: box-shadow: var(--neo-i1), 0 0 0 2px ... */
+  --neo-e1: 0 0 0 0 transparent;
+  --neo-e2: 0 0 0 0 transparent;
+  --neo-e3: 0 0 0 0 transparent;
+  --neo-e4: 0 0 0 0 transparent;
+  --neo-i1: 0 0 0 0 transparent;
+  --neo-i2: 0 0 0 0 transparent;
+  --neo-i3: 0 0 0 0 transparent;
+
+  /* Colores accent (accent = navy de marca; el dorado se aplica solo
+     a los botones de acción principal, ver capa en pos-base.css) */
+  --neo-accent:       var(--color-primary);
+  --neo-accent-h:     var(--color-primary-dark);
+  --neo-accent-glow:  transparent;
+  --neo-danger:       var(--color-danger);
+  --neo-danger-h:     #c0392b;
+  --neo-danger-glow:  transparent;
+  --neo-success:      var(--color-success);
+  --neo-success-h:    #219a52;
+  --neo-success-glow: transparent;
+  --neo-warning:      #f39c12;
+  --neo-warning-h:    #d68910;
+  --neo-warning-glow: transparent;
+
+  /* Texto */
+  --neo-text:    var(--color-ink);
+  --neo-text-2:  #56534E;
+  --neo-text-3:  #8F8B84;
+  --neo-text-inv: #ffffff;
+
+  /* Border radius — leve, sobrio */
+  --neo-r-xs:   3px;
+  --neo-r-sm:   5px;
+  --neo-r-md:   7px;
+  --neo-r-lg:   9px;
+  --neo-r-xl:  11px;
+  --neo-r-pill: 100px;
+
+  /* Spacing (sistema 4/8dp) */
+  --neo-sp-1:  4px;
+  --neo-sp-2:  8px;
+  --neo-sp-3:  12px;
+  --neo-sp-4:  16px;
+  --neo-sp-5:  20px;
+  --neo-sp-6:  24px;
+  --neo-sp-8:  32px;
+  --neo-sp-10: 40px;
+  --neo-sp-12: 48px;
+
+  /* Tipografía */
+  --neo-fs-xs:  10px;
+  --neo-fs-sm:  11px;
+  --neo-fs-md:  13px;
+  --neo-fs-lg:  16px;
+  --neo-fs-xl:  20px;
+  --neo-fs-2xl: 28px;
+
+  /* Transiciones */
+  --neo-t-fast: 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  --neo-t-base: 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  --neo-t-slow: 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   2. RESET GLOBAL BODY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+body {
+  background: var(--neo-bg) !important;
+  color: var(--neo-text);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   3. NAV — topbar navy oscuro (sin cambiar HTML)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.app-nav {
+  background: var(--color-primary-dark) !important;
+  box-shadow: none !important;
+  height: 52px;
+}
+
+.nav-brand {
+  padding: 0;
+  margin-right: 18px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.nav-brand:hover { box-shadow: none; }
+
+.nav-link {
+  color: rgba(255, 255, 255, .62) !important;
+  border-radius: 0;
+  font-size: 12px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  transition: color var(--neo-t-fast) !important;
+}
+.nav-link:hover {
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+.nav-link.activo {
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+  font-weight: 700;
+}
+
+.nav-drop-menu {
+  background: var(--color-primary-dark) !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: var(--neo-r-sm) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .18) !important;
+}
+.nav-drop-menu a {
+  color: rgba(255, 255, 255, .72) !important;
+  border-radius: var(--neo-r-xs) !important;
+  transition: background var(--neo-t-fast), color var(--neo-t-fast) !important;
+}
+.nav-drop-menu a:hover {
+  background: rgba(255, 255, 255, .08) !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+.nav-drop-menu a.activo {
+  background: rgba(255, 255, 255, .12) !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+
+.nav-caja-select {
+  background: transparent !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, .28) !important;
+  border-radius: var(--neo-r-sm) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+.nav-caja-select:focus { border-color: rgba(255, 255, 255, .6) !important; }
+.nav-caja-select option { background: var(--color-primary-dark); color: #fff; }
+
+.nav-fecha  { color: rgba(255, 255, 255, .5) !important; }
+.nav-sep    { background: rgba(255, 255, 255, .18) !important; opacity: 1; }
+.nav-usuario { color: rgba(255, 255, 255, .85) !important; }
+.nav-usuario span { color: rgba(255, 255, 255, .45) !important; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   4. CARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-card {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-lg);
+  box-shadow: none;
+  overflow: hidden;
+}
+.neo-card-sm {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-md);
+  box-shadow: none;
+  overflow: hidden;
+}
+.neo-card-inset {
+  background: var(--color-bg-alt);
+  border-radius: var(--neo-r-md);
+  box-shadow: none;
+}
+.neo-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--borde);
+}
+.neo-card-title {
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--neo-text-2);
+}
+.neo-card-subtitle { font-size: var(--neo-fs-sm); color: var(--neo-text-3); }
+.neo-card-body     { padding: 18px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   5. KPI CARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-kcard {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-lg);
+  box-shadow: none;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.neo-kcard-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--neo-r-sm);
+  background: var(--primary-soft);
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  color: var(--color-primary);
+}
+.neo-kcard-label {
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--neo-text-3);
+}
+.neo-kcard-value {
+  font-size: var(--neo-fs-xl);
+  font-weight: 700;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.neo-kcard-value.accent  { color: var(--color-primary); }
+.neo-kcard-value.success { color: var(--neo-success); }
+.neo-kcard-value.danger  { color: var(--neo-danger); }
+.neo-kcard-value.warning { color: var(--neo-warning); }
+.neo-kcard-sub {
+  font-size: var(--neo-fs-sm);
+  color: var(--neo-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   6. BOTONES — jerarquía de 3 niveles
+      a) principal: dorado (variante -primary / capa en pos-base.css)
+      b) secundario: blanco con borde navy (base)
+      c) destructivo: rojo semántico
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 17px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--neo-r-sm);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  font-family: inherit;
+  background: #fff;
+  color: var(--color-primary);
+  box-shadow: none;
+  transition: background var(--neo-t-fast), color var(--neo-t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+}
+.neo-btn:hover:not(:disabled)  { background: var(--primary-soft); box-shadow: none; }
+.neo-btn:active:not(:disabled) { background: var(--primary-soft-2); box-shadow: none; transform: none; }
+.neo-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Variantes de color */
+.neo-btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-primary-dark);
+  box-shadow: none;
+}
+.neo-btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-h);
+  border-color: var(--color-accent-h);
+  box-shadow: none;
+}
+.neo-btn-primary:active:not(:disabled) { box-shadow: none; }
+
+.neo-btn-danger {
+  background: var(--neo-danger);
+  border-color: var(--neo-danger);
+  color: var(--neo-text-inv);
+  box-shadow: none;
+}
+.neo-btn-danger:hover:not(:disabled) {
+  background: var(--neo-danger-h);
+  border-color: var(--neo-danger-h);
+  box-shadow: none;
+}
+.neo-btn-danger:active:not(:disabled) { box-shadow: none; }
+
+.neo-btn-success {
+  background: var(--neo-success);
+  border-color: var(--neo-success);
+  color: var(--neo-text-inv);
+  box-shadow: none;
+}
+.neo-btn-success:hover:not(:disabled) { background: var(--neo-success-h); border-color: var(--neo-success-h); }
+
+.neo-btn-warning {
+  background: var(--neo-warning);
+  border-color: var(--neo-warning);
+  color: var(--neo-text-inv);
+  box-shadow: none;
+}
+
+/* Ghost (sin borde) */
+.neo-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--neo-text-2);
+}
+.neo-btn-ghost:hover:not(:disabled) {
+  background: var(--color-bg-alt);
+  box-shadow: none;
+  color: var(--neo-text);
+}
+.neo-btn-ghost:active:not(:disabled) { box-shadow: none; }
+
+/* Tamaños */
+.neo-btn-lg {
+  padding: 11px 27px;
+  font-size: 12px;
+  border-radius: var(--neo-r-md);
+}
+.neo-btn-sm {
+  padding: 5px 11px;
+  font-size: 10px;
+  border-radius: var(--neo-r-xs);
+}
+.neo-btn-xs {
+  padding: 3px 7px;
+  font-size: 10px;
+  border-radius: var(--neo-r-xs);
+  box-shadow: none;
+}
+
+/* Icon-only */
+.neo-btn-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--neo-r-sm);
+  flex-shrink: 0;
+}
+.neo-btn-icon-sm {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--neo-r-xs);
+  flex-shrink: 0;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   7. INPUTS / SELECTS / TEXTAREA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-input,
+.neo-select,
+.neo-textarea {
+  background: #fff;
+  color: var(--neo-text);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-sm);
+  box-shadow: none;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--neo-t-fast);
+  width: 100%;
+  -webkit-appearance: none;
+}
+.neo-input::placeholder,
+.neo-textarea::placeholder { color: var(--neo-text-3); }
+.neo-input:focus,
+.neo-select:focus,
+.neo-textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+.neo-input:disabled,
+.neo-select:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.neo-select  { cursor: pointer; }
+.neo-textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
+
+/* Tamaño SM — ideal para barras de filtros */
+.neo-input-sm { padding: 5px 9px; font-size: 12px; border-radius: var(--neo-r-xs); box-shadow: none; }
+.neo-select-sm { padding: 5px 9px; font-size: 12px; border-radius: var(--neo-r-xs); box-shadow: none; cursor: pointer; }
+
+/* Form group */
+.neo-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.neo-form-label {
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--neo-text-3);
+}
+.neo-form-hint {
+  font-size: 11px;
+  color: var(--neo-text-3);
+  line-height: 1.45;
+}
+.neo-form-error {
+  font-size: 11px;
+  color: var(--neo-danger);
+  font-weight: 600;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   8. BADGES / PILLS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--neo-r-pill);
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.neo-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.neo-badge-accent   { color: var(--color-primary); background: var(--primary-soft-2); }
+.neo-badge-success  { color: var(--neo-success);  background: rgba(39, 174, 96, 0.14); }
+.neo-badge-danger   { color: var(--neo-danger);   background: rgba(231, 76, 60, 0.14); }
+.neo-badge-warning  { color: var(--neo-warning);  background: rgba(243, 156, 18, 0.14); }
+.neo-badge-neutral  { color: var(--neo-text-2);   background: var(--color-bg-alt); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   9. TOOLBAR / BARRA DE FILTROS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-toolbar {
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--borde);
+  box-shadow: none;
+  padding: 10px 20px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 10;
+}
+.neo-toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--borde-fuerte);
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+.neo-toolbar-label {
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--neo-text-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.neo-toolbar-arrow {
+  font-size: 11px;
+  color: var(--neo-text-3);
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.neo-toolbar-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--neo-text-3);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Checkbox en toolbar */
+.neo-toolbar-chk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--neo-text-3);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   10. TABLAS — filas alternadas marfil / marfil oscuro
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-table-wrap {
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--neo-r-md);
+  box-shadow: none;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+.neo-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.neo-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--borde-fuerte);
+  white-space: nowrap;
+  background: var(--color-bg);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.neo-table td {
+  padding: 9px 14px;
+  color: var(--neo-text);
+  font-size: 12px;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: middle;
+}
+.neo-table tr:last-child td { border-bottom: none; }
+.neo-table tbody tr { background: var(--color-bg); }
+.neo-table tbody tr:nth-child(even) { background: var(--color-bg-alt); }
+.neo-table tbody tr:hover { background: var(--color-bg-alt); }
+.neo-table .num  { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.neo-table .muted { color: var(--neo-text-3); }
+.neo-table .center { text-align: center; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   11. LEDGER (CUADRO CONTABLE)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-ledger { display: flex; flex-direction: column; }
+.neo-ledger-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+}
+.neo-ledger-row.sep {
+  border-top: 1px solid var(--borde-fuerte);
+  margin-top: 6px;
+  padding-top: 12px;
+}
+.neo-ledger-lbl { font-size: 12px; color: var(--neo-text-2); white-space: nowrap; }
+.neo-ledger-fill {
+  flex: 1;
+  border-bottom: 1px dotted var(--borde-fuerte);
+  min-width: 20px;
+  margin-bottom: 3px;
+}
+.neo-ledger-val {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--neo-text);
+  white-space: nowrap;
+}
+.neo-ledger-row.bold .neo-ledger-lbl { font-weight: 700; color: var(--neo-text); font-size: 13px; }
+.neo-ledger-row.bold .neo-ledger-val { font-size: 15px; font-weight: 700; color: var(--color-primary); }
+.neo-ledger-row.accent  .neo-ledger-val { color: var(--color-primary); }
+.neo-ledger-row.success .neo-ledger-val { color: var(--neo-success); }
+.neo-ledger-row.danger  .neo-ledger-val { color: var(--neo-danger); }
+.neo-ledger-row.warning .neo-ledger-val { color: var(--neo-warning); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   12. PAGE HEADER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-page-header {
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--borde);
+  box-shadow: none;
+  padding: 14px clamp(20px, 4vw, 48px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  z-index: 10;
+  position: relative;
+}
+.neo-page-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--neo-text);
+}
+.neo-page-subtitle {
+  font-size: 11px;
+  color: var(--neo-text-3);
+  margin-top: 2px;
+}
+.neo-page-header-meta { display: flex; align-items: center; gap: 10px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   13. SCROLL CONTAINER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-scroll {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--color-bg);
+  padding: 20px clamp(16px, 3vw, 40px);
+}
+.neo-scroll::-webkit-scrollbar         { width: 6px; }
+.neo-scroll::-webkit-scrollbar-track  { background: var(--color-bg-alt); }
+.neo-scroll::-webkit-scrollbar-thumb  { background: var(--neo-sd); border-radius: 3px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   14. TOAST (override del existente)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.toast {
+  background: var(--color-ink) !important;
+  color: #fff !important;
+  border-radius: var(--neo-r-sm) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18) !important;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toast.ok {
+  background: var(--neo-success) !important;
+  color: var(--neo-text-inv) !important;
+}
+.toast.err {
+  background: var(--neo-danger) !important;
+  color: var(--neo-text-inv) !important;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   15. MODAL / SCRIM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 42, 74, 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.neo-modal {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 28px;
+  min-width: 340px;
+  max-width: min(90vw, 560px);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.neo-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.neo-modal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--neo-text);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   16. CHECKBOX / TOGGLE — activado en navy (no dorado)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  color: var(--neo-text-2);
+}
+.neo-check input[type=checkbox] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--neo-r-xs);
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  box-shadow: none;
+  cursor: pointer;
+  position: relative;
+  transition: background var(--neo-t-fast), border-color var(--neo-t-fast);
+  flex-shrink: 0;
+}
+.neo-check input[type=checkbox]:checked {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+.neo-check input[type=checkbox]:checked::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 6px;
+  height: 10px;
+  border: 2px solid white;
+  border-top: none;
+  border-left: none;
+  transform: rotate(42deg);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   17. EMPTY STATE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--neo-text-3);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.neo-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--neo-r-lg);
+  border: 1px solid var(--borde-fuerte);
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--neo-text-3);
+  background: var(--color-bg-alt);
+  font-size: 22px;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   18. DIVIDERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-divider          { height: 1px; background: var(--borde-fuerte); margin: 12px 0; }
+.neo-divider-v        { width: 1px; background: var(--borde-fuerte); align-self: stretch; flex-shrink: 0; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   19. FOCUS VISIBLE (accesibilidad)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-btn:focus-visible,
+.neo-input:focus-visible,
+.neo-select:focus-visible,
+.neo-nav-link:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   20. MOTION SEGURO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+@media (prefers-reduced-motion: reduce) {
+  .neo-btn,
+  .neo-kcard,
+  .neo-modal,
+  .neo-toast,
+  .neo-input,
+  .neo-select {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   21. UTILIDADES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.neo-flex          { display: flex; }
+.neo-flex-center   { display: flex; align-items: center; }
+.neo-flex-between  { display: flex; align-items: center; justify-content: space-between; }
+.neo-flex-col      { display: flex; flex-direction: column; }
+.neo-gap-1         { gap: var(--neo-sp-1); }
+.neo-gap-2         { gap: var(--neo-sp-2); }
+.neo-gap-3         { gap: var(--neo-sp-3); }
+.neo-gap-4         { gap: var(--neo-sp-4); }
+.neo-gap-5         { gap: var(--neo-sp-5); }
+.neo-mt-2          { margin-top: var(--neo-sp-2); }
+.neo-mt-3          { margin-top: var(--neo-sp-3); }
+.neo-mt-4          { margin-top: var(--neo-sp-4); }
+.neo-ml-auto       { margin-left: auto; }
+.neo-w-full        { width: 100%; }
+.neo-text-num      { font-variant-numeric: tabular-nums; }
+.neo-text-muted    { color: var(--neo-text-3); }
+.neo-text-2        { color: var(--neo-text-2); }
+.neo-text-accent   { color: var(--color-primary); }
+.neo-text-danger   { color: var(--neo-danger); }
+.neo-text-success  { color: var(--neo-success); }
+.neo-text-warning  { color: var(--neo-warning); }
+.neo-text-bold     { font-weight: 700; }
+.neo-text-sm       { font-size: var(--neo-fs-sm); }
+.neo-text-xs       { font-size: var(--neo-fs-xs); }
+.neo-text-upper    { text-transform: uppercase; letter-spacing: 0.5px; }
+.neo-sr-only       { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.neo-nowrap        { white-space: nowrap; }
+.neo-truncate      { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   22. COMPATIBILIDAD — clases legacy usadas por JS
+       (modales generados dinámicamente, cierre-modal.js, etc.)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+/* Botones legacy */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 17px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--neo-r-sm);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  font-family: inherit;
+  background: #fff;
+  color: var(--color-primary);
+  box-shadow: none;
+  transition: background var(--neo-t-fast), color var(--neo-t-fast);
+  user-select: none;
+}
+.btn:hover:not(:disabled)  { background: var(--primary-soft); box-shadow: none; }
+.btn:active:not(:disabled) { background: var(--primary-soft-2); box-shadow: none; transform: none; }
+.btn:disabled              { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+
+.btn-ok {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-primary-dark);
+  box-shadow: none;
+}
+.btn-ok:hover:not(:disabled) {
+  background: var(--color-accent-h);
+  border-color: var(--color-accent-h);
+  box-shadow: none;
+}
+.btn-ok:active:not(:disabled) { box-shadow: none; }
+
+.btn-sec {
+  background: #fff;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: none;
+}
+.btn-sec:hover:not(:disabled) { background: var(--primary-soft); box-shadow: none; }
+
+.btn-danger {
+  background: var(--neo-danger);
+  border-color: var(--neo-danger);
+  color: var(--neo-text-inv);
+  box-shadow: none;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--neo-danger-h);
+  border-color: var(--neo-danger-h);
+  box-shadow: none;
+}
+
+/* Modales legacy (activados con JS via classList) */
+.overlay,
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 42, 74, 0.45);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--neo-t-base), visibility 0s var(--neo-t-base);
+}
+.overlay.abierto,
+.modal-overlay.abierto {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--neo-t-base);
+}
+
+.modal {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  min-width: 340px;
+  max-width: min(90vw, 580px);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal-head,
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--borde-fuerte);
+}
+.modal-head h2,
+.modal-head h3,
+.modal-header h2,
+.modal-header h3,
+.modal-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .8px;
+  color: var(--neo-text-3);
+  margin: 0;
+  flex: 1;
+}
+.modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--neo-text-3);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: var(--neo-r-xs);
+  flex-shrink: 0;
+}
+.modal-close:hover { background: var(--color-bg-alt); color: var(--neo-text); }
+
+.modal-body  { padding: 20px; }
+.modal-footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 14px 20px;
+  border-top: 1px solid var(--borde-fuerte);
+}
+
+/* Pills de estado legacy */
+.estado-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--neo-r-pill);
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  box-shadow: none;
+}
+.estado-pill .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.estado-pill.abierto  { color: var(--neo-success); background: rgba(39,174,96,0.12); }
+.estado-pill.cerrado  { color: var(--neo-text-2);  background: var(--color-bg-alt); }
+
+/* Tags de transacciones */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--neo-r-pill);
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  box-shadow: none;
+}
+.tag.ingreso       { color: var(--neo-success);  background: rgba(39,174,96,0.12); }
+.tag.retiro        { color: var(--neo-danger);   background: rgba(231,76,60,0.12); }
+.tag.transferencia { color: var(--color-primary); background: var(--primary-soft-2); }
+
+/* Card genérica legacy */
+.card {
+  background: #fff;
+  border: 1px solid var(--borde-fuerte) !important;
+  border-radius: var(--neo-r-lg);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+/* Table wrap legacy */
+.table-wrap {
+  background: var(--color-bg);
+  border: 1px solid var(--borde-fuerte) !important;
+  border-radius: var(--neo-r-md);
+  box-shadow: none;
+  overflow: hidden;
+}
+.table-wrap table,
+.table-wrap .tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table-wrap thead th {
+  padding: 9px 14px;
+  text-align: left;
+  font-size: var(--neo-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--borde-fuerte);
+  background: var(--color-bg);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.table-wrap tbody td {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--neo-text);
+  border-bottom: 1px solid var(--borde);
+  vertical-align: middle;
+}
+.table-wrap tbody tr                    { background: var(--color-bg); }
+.table-wrap tbody tr:nth-child(even)    { background: var(--color-bg-alt); }
+.table-wrap tbody tr:last-child td      { border-bottom: none; }
+.table-wrap tbody tr:hover              { background: var(--color-bg-alt); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   23. ESTADOS JS-TOGGLE GLOBALES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.oculto         { display: none !important; }
+.neo-hidden     { display: none !important; }
+
+/* Cierre-modal estados */
+.cierre-ok    { color: var(--neo-success) !important; }
+.cierre-error { color: var(--neo-danger) !important; }
+.cierre-alerta {
+  background: rgba(243,156,18,0.12);
+  border-radius: var(--neo-r-sm);
+  padding: 10px 14px;
+  color: var(--neo-warning);
+  font-weight: 600;
+  font-size: 13px;
+}
+.cierre-exito {
+  background: rgba(39,174,96,0.12);
+  border-radius: var(--neo-r-sm);
+  padding: 10px 14px;
+  color: var(--neo-success);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* Validación inputs */
+.cod-ok  { box-shadow: 0 0 0 2px var(--neo-success) !important; }
+.cod-err { box-shadow: 0 0 0 2px var(--neo-danger) !important; }
+
+/* Drag & drop */
+.drag-over {
+  box-shadow: 0 0 0 2px var(--color-primary) !important;
+  background: var(--primary-soft) !important;
+}

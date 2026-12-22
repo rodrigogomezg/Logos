@@ -2,64 +2,164 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/Logos/logos_logo.png">
 <title>Logos — Ingresar</title>
+<script src="config.js"></script>
+<script src="helpers.js"></script>
 <link rel="stylesheet" href="pos-base.css">
 <style>
-  body { background:#1A1A1A; align-items:center; justify-content:center; }
-  .login-box { width:380px; display:flex; flex-direction:column; align-items:center; gap:28px; }
+  body { align-items:center; justify-content:center; }
+
+  .login-wrap {
+    background: #fff;
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--neo-r-lg);
+    padding: 40px 36px 36px;
+    width: 380px;
+  }
+
+  .login-box { display:flex; flex-direction:column; align-items:center; gap:28px; }
   .login-box img { height:48px; }
 
   .paso { width:100%; display:none; flex-direction:column; align-items:center; gap:18px; }
   .paso.activo { display:flex; }
 
-  .titulo { color:rgba(255,255,255,.9); font-size:20px; font-weight:700; letter-spacing:-.2px; text-align:center; }
-
-  .usuarios-grid { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; width:100%; }
-  .usuario-btn {
-    background:rgba(255,255,255,.06); color:white; border:1px solid rgba(255,255,255,.15);
-    border-radius:10px; padding:16px 20px; font-size:14px; font-weight:600; cursor:pointer;
-    min-width:110px; transition:transform 140ms ease-out, background 140ms ease-out;
+  .titulo {
+    color: var(--neo-text);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.2px;
+    text-align: center;
   }
-  .usuario-btn:hover { background:rgba(255,255,255,.12); }
-  .usuario-btn:active { transform:scale(0.96); }
 
-  .pin-dots { display:flex; gap:12px; height:16px; }
-  .pin-dot { width:14px; height:14px; border-radius:50%; border:2px solid rgba(255,255,255,.4); transition:background 100ms ease-out, transform 100ms ease-out; }
-  .pin-dot.lleno { background:var(--azul); border-color:var(--azul); transform:scale(1.05); }
+  /* Botones de usuario */
+  .login-input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--neo-r-md);
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--neo-text);
+    background: #fff;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color var(--neo-t-fast);
+  }
+  .login-input:focus { border-color: var(--color-primary); }
+  .login-btn {
+    width: 100%;
+    background: var(--color-primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--neo-r-md);
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity var(--neo-t-fast);
+  }
+  .login-btn:hover { opacity: .88; }
+  .login-btn.sec {
+    background: #fff;
+    color: var(--neo-text);
+    border: 1px solid var(--borde-fuerte);
+  }
+  .login-btn.sec:hover { border-color: var(--color-primary); color: var(--color-primary); opacity: 1; }
 
-  .pin-pad { display:grid; grid-template-columns:repeat(3, 64px); gap:10px; }
+  /* PIN dots */
+  .pin-dots { display:flex; gap:12px; height:20px; align-items:center; }
+  .pin-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-bg-alt);
+    border: 1px solid var(--borde-fuerte);
+    transition: background var(--neo-t-fast), border-color var(--neo-t-fast), transform var(--neo-t-fast);
+  }
+  .pin-dot.lleno {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    transform: scale(1.1);
+  }
+
+  /* PIN pad */
+  .pin-pad { display:grid; grid-template-columns:repeat(3, 72px); gap:12px; }
   .pin-tecla {
-    background:rgba(255,255,255,.06); color:white; border:1px solid rgba(255,255,255,.15);
-    border-radius:10px; height:56px; font-size:18px; font-weight:600; cursor:pointer;
-    transition:transform 120ms ease-out, background 120ms ease-out;
+    background: #fff;
+    color: var(--neo-text);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--neo-r-md);
+    height: 64px;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color var(--neo-t-fast), background var(--neo-t-fast), color var(--neo-t-fast);
   }
-  .pin-tecla:hover { background:rgba(255,255,255,.12); }
-  .pin-tecla:active { transform:scale(0.94); }
-  .pin-tecla.secundaria { font-size:12px; color:rgba(255,255,255,.6); }
+  .pin-tecla:hover  { border-color: var(--color-primary); color: var(--color-primary); }
+  .pin-tecla:active { background: var(--primary-soft); }
+  .pin-tecla.secundaria { font-size: 13px; font-weight: 600; color: var(--neo-text-2); }
 
-  .volver { color:rgba(255,255,255,.45); font-size:12px; cursor:pointer; text-decoration:none; }
-  .volver:hover { color:rgba(255,255,255,.75); }
+  /* Volver */
+  .volver {
+    color: var(--neo-text-3);
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color var(--neo-t-fast);
+  }
+  .volver:hover { color: var(--neo-text-2); }
 
-  .error-msg { color:#F87171; font-size:12px; font-weight:600; min-height:16px; }
+  /* Error */
+  .error-msg {
+    color: var(--neo-danger);
+    font-size: 12px;
+    font-weight: 600;
+    min-height: 16px;
+    text-align: center;
+  }
 
+  /* Selector de caja */
   .caja-grid { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; width:100%; }
   .caja-btn {
-    background:rgba(255,255,255,.06); color:white; border:1px solid rgba(255,255,255,.15);
-    border-radius:10px; padding:18px 24px; font-size:14px; font-weight:600; cursor:pointer;
-    min-width:140px; transition:transform 140ms ease-out, background 140ms ease-out;
+    background: #fff;
+    color: var(--neo-text);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--neo-r-md);
+    padding: 18px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    min-width: 140px;
+    transition: border-color var(--neo-t-fast), color var(--neo-t-fast), background var(--neo-t-fast);
   }
-  .caja-btn:hover { background:rgba(255,255,255,.12); }
-  .caja-btn:active { transform:scale(0.96); }
+  .caja-btn:hover  { border-color: var(--color-primary); color: var(--color-primary); }
+  .caja-btn:active { background: var(--primary-soft); }
+
+  /* Sin conexión */
+  .sin-conexion-text {
+    font-size: 13px;
+    color: var(--neo-text-2);
+    line-height: 1.6;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
 
+<div class="login-wrap">
 <div class="login-box">
-  <img src="/Logos/logo_background.png" alt="Logos" id="login-logo">
+  <img src="/Logos/logos_logo.png" alt="Logos" id="login-logo">
 
-  <div class="paso activo" id="paso-usuarios">
-    <div class="titulo">¿Quién está usando la caja?</div>
-    <div class="usuarios-grid" id="usuarios-grid"></div>
+  <div class="paso activo" id="paso-nombre">
+    <div class="titulo">Iniciar sesión</div>
+    <input type="text" id="nombre-input" class="login-input" placeholder="Nombre de usuario" autocomplete="off" spellcheck="false">
+    <div class="error-msg" id="nombre-error"></div>
+    <button class="login-btn" id="nombre-submit">Continuar</button>
   </div>
 
   <div class="paso" id="paso-pin">
@@ -74,39 +174,29 @@
     <div class="titulo">¿Con qué caja vas a trabajar?</div>
     <div class="caja-grid" id="caja-grid"></div>
   </div>
+
+  <div class="paso" id="paso-sin-conexion">
+    <div class="titulo">Sin conexión a la base de datos</div>
+    <p class="sin-conexion-text">
+      El servidor de base de datos no responde.<br>
+      Cerrá y volvé a abrir la aplicación. Si el problema persiste, reiniciá la PC.
+    </p>
+    <button class="login-btn sec" onclick="location.reload()">Reintentar</button>
+  </div>
+</div>
 </div>
 
 <script>
-// Aplica el tema cacheado sincrónicamente antes del primer paint
-(function () {
-  try {
-    var c = JSON.parse(localStorage.getItem('logos_tema') || 'null');
-    if (c && c[0] && c[1]) {
-      document.documentElement.style.setProperty('--azul',   c[0]);
-      document.documentElement.style.setProperty('--azul-h', c[1]);
-    }
-  } catch(e) {}
-})();
+// Identidad de marca fija (navy/dorado): el tema por color quedó
+// desactivado; limpiar el cache de versiones anteriores.
+try { localStorage.removeItem('logos_tema'); } catch(e) {}
 
 const API = '/Logos/api';
-let usuarioActual = null;
-let pin = '';
-
-const LOGOS_TEMAS_LOGIN = {
-  azul:    ['#2563eb','#1d4ed8'], verde:   ['#16a34a','#15803d'],
-  rojo:    ['#dc2626','#b91c1c'], naranja: ['#ea580c','#c2410c'],
-  violeta: ['#7c3aed','#6d28d9'], rosa:    ['#db2777','#be185d'],
-  indigo:  ['#4f46e5','#4338ca'], teal:    ['#0d9488','#0f766e'],
-  gris:    ['#4b5563','#374151'], negro:   ['#1f2937','#111827'],
-};
-fetch(`${API}/configuracion`).then(r => r.ok ? r.json() : null).then(cfg => {
-  const t = cfg && LOGOS_TEMAS_LOGIN[cfg.color_tema];
-  if (t) {
-    document.documentElement.style.setProperty('--azul',   t[0]);
-    document.documentElement.style.setProperty('--azul-h', t[1]);
-    try { localStorage.setItem('logos_tema', JSON.stringify(t)); } catch(e) {}
-  }
-}).catch(() => {});
+let usuarioActual  = null;
+let pin            = '';
+let tokenSesion    = null;
+let sucursalesData = [];
+let _usuarios      = [];
 
 function mostrarPaso(id) {
   document.querySelectorAll('.paso').forEach(p => p.classList.remove('activo'));
@@ -114,18 +204,29 @@ function mostrarPaso(id) {
 }
 
 async function cargarUsuarios() {
-  const res = await fetch(`${API}/usuarios`);
-  const usuarios = await res.json();
-  const grid = document.getElementById('usuarios-grid');
-  grid.innerHTML = '';
-  usuarios.forEach(u => {
-    const btn = document.createElement('button');
-    btn.className = 'usuario-btn';
-    btn.textContent = u.nombre;
-    btn.onclick = () => seleccionarUsuario(u);
-    grid.appendChild(btn);
-  });
+  try {
+    const res = await fetch(`${API}/usuarios`);
+    _usuarios = await res.json();
+  } catch (e) {
+    _usuarios = [];
+  }
+  document.getElementById('nombre-input').focus();
 }
+
+function buscarYSeleccionar() {
+  const val = document.getElementById('nombre-input').value.trim();
+  const errEl = document.getElementById('nombre-error');
+  if (!val) { errEl.textContent = 'Ingresá tu nombre de usuario'; return; }
+  const u = _usuarios.find(x => x.nombre.trim().toLowerCase() === val.toLowerCase());
+  if (!u) { errEl.textContent = 'Usuario no encontrado'; return; }
+  errEl.textContent = '';
+  seleccionarUsuario(u);
+}
+
+document.getElementById('nombre-submit').onclick = buscarYSeleccionar;
+document.getElementById('nombre-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') buscarYSeleccionar();
+});
 
 function seleccionarUsuario(u) {
   usuarioActual = u;
@@ -177,9 +278,10 @@ async function intentarLogin() {
     document.getElementById('pin-error').textContent = 'PIN incompleto';
     return;
   }
+  const _devName = (() => { try { return localStorage.getItem('logos_device_name'); } catch(e) { return null; } })();
   const res = await fetch(`${API}/usuarios/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: Object.assign({ 'Content-Type': 'application/json' }, _devName ? { 'X-Device-Name': _devName } : {}),
     body: JSON.stringify({ usuario_id: usuarioActual.id, pin })
   });
   const data = await res.json();
@@ -189,6 +291,9 @@ async function intentarLogin() {
     renderDots();
     return;
   }
+
+  tokenSesion    = data.token;
+  sucursalesData = data.sucursales || [];
 
   if (data.usuario.rol === 'admin' && data.caja_default) {
     iniciarSesion(data.usuario, data.caja_default);
@@ -204,6 +309,18 @@ async function intentarLogin() {
 function mostrarSelectorCaja(usuario, cajas) {
   const grid = document.getElementById('caja-grid');
   grid.innerHTML = '';
+  if (!cajas.length) {
+    // Sin cajas habilitadas para este usuario (los no-admin solo ven cajas
+    // de tipo Venta): explicar el porqué en vez de mostrar una pantalla vacía.
+    const aviso = document.createElement('div');
+    aviso.style.cssText = 'font-size:13px;color:var(--neo-text-2);line-height:1.6;max-width:320px;text-align:center';
+    aviso.innerHTML = 'No hay cajas disponibles para tu usuario.<br>' +
+      'Pedile a un administrador que cree una <b>caja de tipo Venta</b> en Configuración, ' +
+      'o que te dé el permiso <b>"Operar todas las cajas"</b>.';
+    grid.appendChild(aviso);
+    mostrarPaso('paso-caja');
+    return;
+  }
   cajas.forEach(c => {
     const btn = document.createElement('button');
     btn.className = 'caja-btn';
@@ -215,12 +332,18 @@ function mostrarSelectorCaja(usuario, cajas) {
 }
 
 function iniciarSesion(usuario, caja) {
+  const sucursal = sucursalesData.find(s => s.id === (caja.sucursal_id || 1)) || sucursalesData[0] || null;
   localStorage.setItem('logos_sesion', JSON.stringify({
-    usuario_id: usuario.id,
-    nombre: usuario.nombre,
-    rol: usuario.rol,
-    caja_id: caja.id,
-    caja_nombre: caja.nombre
+    usuario_id:   usuario.id,
+    nombre:       usuario.nombre,
+    rol:          usuario.rol,
+    permisos:     usuario.permisos || {},
+    caja_id:      caja.id,
+    caja_nombre:  caja.nombre,
+    sucursales:   sucursalesData,
+    sucursal_id:  sucursal?.id ?? 1,
+    deposito_id:  sucursal?.deposito_principal_id ?? 1,
+    token:        tokenSesion,
   }));
   location.href = '/Logos/pos/';
 }
@@ -228,7 +351,10 @@ function iniciarSesion(usuario, caja) {
 document.getElementById('pin-volver').onclick = () => {
   usuarioActual = null;
   pin = '';
-  mostrarPaso('paso-usuarios');
+  document.getElementById('nombre-input').value = '';
+  document.getElementById('nombre-error').textContent = '';
+  mostrarPaso('paso-nombre');
+  document.getElementById('nombre-input').focus();
 };
 
 document.addEventListener('keydown', (e) => {
@@ -247,6 +373,10 @@ document.addEventListener('keydown', (e) => {
 async function chequearInstalacion() {
   try {
     const estado = await fetch(`${API}/instalacion/estado`).then(r => r.json());
+    if (estado.sin_conexion) {
+      mostrarPaso('paso-sin-conexion');
+      return true;
+    }
     if (estado.requiere_conexion || estado.requiere_schema || estado.requiere_admin ||
         estado.requiere_negocio || estado.requiere_caja) {
       location.href = '/Logos/pos/instalar.html';
@@ -259,8 +389,7 @@ async function chequearInstalacion() {
 }
 
 renderPad();
-chequearInstalacion().then(redirigido => { if (!redirigido) cargarUsuarios(); });
-document.getElementById('login-logo').src = '/Logos/logo_background.png?v=' + Date.now();
+chequearInstalacion().then(redirigido => { if (!redirigido) { cargarUsuarios(); } });
 </script>
 </body>
 </html>

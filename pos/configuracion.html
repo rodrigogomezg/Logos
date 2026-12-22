@@ -2,85 +2,354 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="/Logos/logos_logo.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logos — Configuración</title>
+<script src="config.js"></script>
+<script src="helpers.js"></script>
 <link rel="stylesheet" href="pos-base.css">
 <style>
 
-/* Page header */
-.page-header { background:white; border-bottom:1px solid var(--borde); padding:20px clamp(20px, 4vw, 48px); flex-shrink:0; }
-.page-header h1 { font-size:22px; font-weight:700; letter-spacing:-.3px; }
-.page-header p { font-size:var(--fs-sm); color:var(--gris3); margin-top:4px; }
+/* ── Page header ── */
+.page-header {
+  background: var(--neo-bg);
+  box-shadow: 0 3px 8px var(--neo-sd), 0 -1px 4px var(--neo-sl);
+  padding: 16px clamp(20px,4vw,48px); flex-shrink: 0; position: relative; z-index: 10;
+}
+.page-header h1 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--neo-text); }
+.page-header p  { font-size: 11px; color: var(--neo-text-3); margin-top: 3px; }
 
-/* Tab bar */
-.tab-bar { background:white; border-bottom:1px solid var(--borde); display:flex; padding:0 clamp(20px, 4vw, 48px); flex-shrink:0; overflow-x:auto; scrollbar-width:none; }
-.tab-bar::-webkit-scrollbar { display:none; }
-.tab-btn { padding:13px 20px; font-size:var(--fs-sm); font-weight:700; text-transform:uppercase; letter-spacing:.5px; border:none; background:none; cursor:pointer; color:var(--gris3); border-bottom:2px solid transparent; margin-bottom:-1px; transition:color 160ms cubic-bezier(0.23,1,0.32,1), border-color 160ms cubic-bezier(0.23,1,0.32,1); white-space:nowrap; flex-shrink:0; }
-.tab-btn:hover { color:var(--texto); }
-.tab-btn.activo { color:var(--azul); border-bottom-color:var(--azul); }
+/* ── Tab bar ── */
+.tab-bar {
+  background: var(--neo-bg);
+  border-bottom: 1px solid var(--borde-fuerte);
+  display: flex; padding: 0 clamp(20px,4vw,48px); flex-shrink: 0;
+  overflow-x: auto; scrollbar-width: none;
+}
+.tab-bar::-webkit-scrollbar { display: none; }
+.tab-btn {
+  padding: 12px 18px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .8px;
+  border: none; background: none; cursor: pointer; color: var(--neo-text-3);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color var(--neo-t-fast), border-color var(--neo-t-fast);
+  white-space: nowrap; flex-shrink: 0;
+}
+.tab-btn:hover { color: var(--neo-text); }
+.tab-btn.activo { color: var(--neo-accent); border-bottom-color: var(--neo-accent); }
 
-/* Contenido */
-.contenido { flex:1; min-height:0; overflow-y:auto; padding:clamp(20px, 3vw, 32px) clamp(20px, 4vw, 48px); background:var(--gris1); }
-.contenido-inner { max-width:1680px; margin:0 auto; }
-.panel { display:none; }
-.panel.activo { display:block; }
+/* ── Content layout ── */
+.contenido { flex: 1; min-height: 0; overflow-y: auto; padding: 24px clamp(20px,4vw,48px); background: var(--neo-bg-deep); }
+.contenido-inner { max-width: 1600px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+.panel { display: none; }
+.panel.activo { display: flex; flex-direction: column; flex: 1; }
 
-.card { background:white; border:1px solid var(--borde); border-radius:12px; box-shadow:0 1px 2px rgba(0,0,0,.03); padding:24px clamp(20px, 3vw, 30px); margin-bottom:20px; }
-.card-titulo { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; color:var(--texto); padding-bottom:12px; margin-bottom:20px; border-bottom:1px solid var(--gris2); }
+/* ── Columnas por panel: todo en una sola columna, apilado de arriba a
+   abajo — cada tab se recorre scrolleando, no repartiendo cards en el
+   ancho de la pantalla. (Antes: grid de 2-3 columnas en pantallas anchas.) ── */
+.cols { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: stretch; margin-bottom: 16px; flex: 1; }
+.cols .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cols .card { margin-bottom: 0; flex: 1 1 auto; }
 
-.grid-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px; align-items:start; }
-.grid-2 .card { margin-bottom:0; height:100%; }
+/* ── Cards ── */
+.card {
+  background: var(--neo-bg); border: 1px solid #000;
+  border-radius: var(--neo-r-lg); box-shadow: var(--neo-e2);
+  margin-bottom: 16px; overflow: hidden;
+}
+.card-titulo {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--neo-text-3); padding: 10px 20px;
+  border-bottom: 1px solid var(--borde);
+}
+.card-body { padding: 20px; }
+.btn-cell { display: flex; gap: 5px; align-items: center; }
 
-.form-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px 20px; }
-@media (max-width: 900px) { .form-grid { grid-template-columns:repeat(2, 1fr); } }
-@media (max-width: 560px) { .form-grid { grid-template-columns:1fr; } }
-.form-group { display:flex; flex-direction:column; gap:6px; min-width:0; }
-.form-group.full { grid-column:1 / -1; }
-.form-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--gris3); }
-.form-input, .form-select { padding:9px 12px; border:1.5px solid var(--borde); border-radius:8px; font-size:14px; font-family:inherit; outline:none; background:var(--gris1); transition:border-color 140ms ease-out, background 140ms ease-out; width:100%; }
-.form-input:focus, .form-select:focus { border-color:var(--azul); background:white; }
-.form-hint { font-size:11px; color:var(--gris3); margin-top:2px; line-height:1.4; }
+/* ── Form elements ── */
+.form-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px 20px; }
+@media (max-width: 900px) { .form-grid { grid-template-columns: repeat(2,1fr); } }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+/* Con multicolumna las cards son más angostas que el viewport:
+   la cantidad de columnas del form se decide por el ancho de la card. */
+.card { container-type: inline-size; }
+@container (max-width: 720px) { .form-grid { grid-template-columns: repeat(2,1fr); } }
+@container (max-width: 470px) { .form-grid { grid-template-columns: 1fr; } }
+.form-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.form-group.full { grid-column: 1 / -1; }
+.form-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--neo-text-3); }
+.form-input, .form-select {
+  padding: 9px 12px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 13px; font-family: inherit; outline: none;
+  background: var(--neo-bg); color: var(--neo-text);
+  box-shadow: var(--neo-i1); width: 100%;
+  transition: box-shadow var(--neo-t-fast);
+}
+.form-input:focus, .form-select:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+.form-hint { font-size: 11px; color: var(--neo-text-3); margin-top: 3px; line-height: 1.5; }
+.checkbox-group { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 4px; }
+.checkbox-item { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.checkbox-item input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--neo-accent); }
 
-.btn { padding:10px 20px; border:1.5px solid transparent; border-radius:8px; font-size:var(--fs-sm); font-weight:700; text-transform:uppercase; letter-spacing:.4px; cursor:pointer; font-family:inherit; transition:background 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out; }
-.btn:active { transform:scale(0.97); }
-.btn-ok { background:var(--azul); color:white; border-color:var(--azul); }
-.btn-ok:hover { background:var(--azul-h); border-color:var(--azul-h); }
-.btn-sec { background:white; color:var(--texto); border-color:var(--borde); }
-.btn-sec:hover { border-color:var(--gris3); background:var(--gris1); }
-.btn-row { display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+/* ── Buttons ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px; border: none; border-radius: var(--neo-r-sm);
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+  cursor: pointer; font-family: inherit;
+  transition: box-shadow var(--neo-t-fast), transform var(--neo-t-fast);
+}
+.btn:active { transform: scale(.97); }
+.btn-ok {
+  background: var(--neo-accent); color: #fff;
+  box-shadow: 4px 4px 10px var(--neo-accent-glow), -2px -2px 5px rgba(255,255,255,.15);
+}
+.btn-ok:hover { background: var(--neo-accent-h); box-shadow: 6px 6px 14px var(--neo-accent-glow); }
+.btn-sec { background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-e2); }
+.btn-sec:hover { box-shadow: var(--neo-e3); }
+.btn-row { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 
-.logo-row { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
-.swatch { width:36px; height:36px; border-radius:50%; cursor:pointer; border:3px solid transparent; transition:transform 120ms ease-out, border-color 120ms ease-out; position:relative; flex-shrink:0; }
-.swatch:hover { transform:scale(1.15); }
-.swatch.activo { border-color:var(--texto); transform:scale(1.1); }
-.swatch[title]:hover::after { content:attr(title); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#111; color:#fff; font-size:11px; font-weight:600; padding:3px 8px; border-radius:5px; white-space:nowrap; pointer-events:none; }
-.logo-preview { width:72px; height:72px; border:1.5px solid var(--borde); border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--gris1); flex-shrink:0; }
-.logo-preview img { max-width:100%; max-height:100%; object-fit:contain; }
+/* ── Logo ── */
+.logo-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.logo-preview {
+  width: 60px; height: 60px; border-radius: var(--neo-r-sm); box-shadow: var(--neo-i1);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; background: var(--neo-bg-deep); flex-shrink: 0;
+}
+.logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
 
-.table-wrap { overflow-x:auto; border-radius:10px; }
-table.cajas { width:100%; border-collapse:collapse; min-width:480px; }
-table.cajas th { text-align:left; font-size:var(--fs-xs); font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--gris3); padding:11px 10px; border-bottom:2px solid var(--texto); white-space:nowrap; }
-table.cajas td { padding:9px 10px; font-size:var(--fs-md); border-bottom:1px solid var(--gris2); }
-table.cajas tbody tr { transition:background 100ms ease-out; }
-table.cajas tbody tr:hover { background:var(--gris1); }
-table.cajas input[type="text"] { padding:7px 10px; border:1.5px solid var(--borde); border-radius:7px; font-size:14px; font-family:inherit; outline:none; width:100%; transition:border-color 120ms ease-out; background:white; }
-table.cajas input[type="text"]:focus { border-color:var(--azul); }
-.check-label { display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; }
-.check-label input { width:16px; height:16px; accent-color:var(--azul); cursor:pointer; }
-.btn-mini { padding:6px 13px; background:white; color:var(--texto); border:1.5px solid var(--borde); border-radius:7px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; cursor:pointer; transition:border-color 120ms ease-out, transform 120ms ease-out, background 120ms ease-out; white-space:nowrap; }
-.btn-mini:active { transform:scale(0.97); }
-.btn-mini:hover { border-color:var(--gris3); background:var(--gris1); }
-.btn-mini.danger { color:var(--rojo); border-color:#E8B4B4; }
-.btn-mini.danger:hover { border-color:var(--rojo); background:#FEF2F2; }
-.fila-nueva { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
-.fila-nueva input { flex:1; min-width:160px; }
+/* ── Tables ── */
+.table-wrap { overflow-x: auto; border-radius: var(--neo-r-md); box-shadow: var(--neo-i1); }
+table.cajas { width: 100%; border-collapse: collapse; min-width: 480px; }
+table.cajas th {
+  text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--color-ink); padding: 9px 12px;
+  border-bottom: 1px solid var(--borde-fuerte); white-space: nowrap;
+  background: var(--neo-bg-deep);
+}
+table.cajas td { padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--borde); vertical-align: middle; color: var(--neo-text); }
+table.cajas tbody tr:hover { background: var(--color-bg-alt); }
+table.cajas input[type="text"] {
+  padding: 7px 10px; border: none; border-radius: var(--neo-r-xs);
+  font-size: 13px; font-family: inherit; outline: none; width: 100%;
+  background: var(--neo-bg); box-shadow: var(--neo-i1); color: var(--neo-text);
+  transition: box-shadow var(--neo-t-fast);
+}
+table.cajas input[type="text"]:focus { box-shadow: var(--neo-i1), 0 0 0 2px var(--neo-accent); }
+.check-label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--neo-text); }
+.check-label input { width: 15px; height: 15px; accent-color: var(--neo-accent); cursor: pointer; }
+
+.btn-mini {
+  padding: 5px 11px; border: none; border-radius: var(--neo-r-xs);
+  background: var(--neo-bg); color: var(--neo-text); box-shadow: var(--neo-e1);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+  cursor: pointer; white-space: nowrap; font-family: inherit;
+  transition: box-shadow var(--neo-t-fast), color var(--neo-t-fast);
+}
+.btn-mini:hover { box-shadow: var(--neo-e2); }
+.btn-mini:active { transform: scale(.97); }
+.btn-mini.danger { color: var(--neo-danger); }
+.btn-mini.danger:hover { box-shadow: var(--neo-e2); }
+
+.fila-nueva {
+  display: flex; gap: 8px; padding-top: 14px; margin-top: 14px;
+  border-top: 1px solid var(--borde-fuerte); flex-wrap: wrap;
+}
+.fila-nueva input { flex: 1; min-width: 160px; }
+
+/* ── AFIP status ── */
+.afip-estado {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  border-radius: var(--neo-r-sm); font-size: 13px; font-weight: 600;
+  box-shadow: var(--neo-e1); margin-bottom: 16px; background: var(--neo-bg);
+  color: var(--neo-text-2);
+}
+.afip-estado.ok   { background: rgba(39,174,96,.1); color: var(--neo-success); }
+.afip-estado.warn { background: rgba(243,156,18,.1); color: var(--neo-warning); }
+.afip-estado .afip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.afip-estado.ok   .afip-dot { background: var(--neo-success); }
+.afip-estado.warn .afip-dot { background: var(--neo-warning); }
+
+.afip-pasos-details { margin-bottom: 16px; font-size: 12px; }
+.afip-pasos-details summary { cursor: pointer; font-weight: 600; color: var(--neo-text); padding: 4px 0; }
+.afip-pasos-details[open] summary { margin-bottom: 10px; }
+.afip-pasos { display: flex; flex-direction: column; gap: 8px; }
+.afip-paso { display: flex; gap: 10px; background: var(--neo-bg); border-radius: var(--neo-r-sm); box-shadow: var(--neo-e1); padding: 10px 12px; }
+.afip-paso-num { width: 20px; height: 20px; border-radius: 50%; background: var(--primary-soft-2); color: var(--neo-accent); font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+.afip-paso-body { font-size: 12px; color: var(--neo-text-2); line-height: 1.5; }
+.afip-paso-body strong { color: var(--neo-text); font-weight: 700; display: block; margin-bottom: 2px; }
+.afip-paso-body code { font-weight: 700; font-size: inherit; font-family: inherit; color: var(--neo-text); }
+
+/* ── Títulos de sección dentro del panel avanzado ── */
+.avz-seccion {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--neo-text-3);
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--borde);
+  margin-bottom: 16px;
+}
+.avz-seccion + .cols,
+.avz-seccion + .card { margin-top: 0; }
+.avz-seccion-danger { color: var(--neo-danger); border-color: rgba(231,76,60,.25); margin-top: 8px; }
+
+/* Sección Configuración: una sola columna, apilado (ver nota en .cols) */
+.cols-avz { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; margin-bottom: 16px; }
+.cols-avz .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ── Danger zone ── */
+.danger-card { box-shadow: var(--neo-e2), 0 0 0 2px rgba(231,76,60,.3) !important; }
+.danger-card .card-titulo { color: var(--neo-danger); border-bottom-color: rgba(231,76,60,.2); }
+#btn-reset-fabrica {
+  background: var(--neo-danger); color: #fff; border-color: transparent;
+  box-shadow: 4px 4px 10px var(--neo-danger-glow), -2px -2px 5px rgba(255,255,255,.15);
+  transition: opacity 200ms, background var(--neo-t-fast);
+}
+#btn-reset-fabrica:disabled { background: var(--neo-text-3); box-shadow: none; cursor: not-allowed; opacity: .5; }
+
+/* ── Guardar flotante (aparece con cambios sin guardar) ── */
+#guardar-flotante {
+  position: fixed; right: 28px; bottom: 24px; z-index: 300;
+  padding: 13px 26px;
+  opacity: 0; visibility: hidden; transform: translateY(14px);
+  transition: opacity var(--neo-t-fast), transform var(--neo-t-fast), visibility var(--neo-t-fast);
+  box-shadow: 0 8px 24px var(--neo-accent-glow);
+}
+#guardar-flotante.visible { opacity: 1; visibility: visible; transform: none; }
 
 @media (max-width: 640px) {
-  .page-header h1 { font-size:19px; }
-  .card { padding:18px; }
-  .fila-nueva { flex-direction:column; }
-  .fila-nueva select, .fila-nueva button { flex:1 1 auto; }
+  .page-header h1 { font-size: 12px; }
+  .card-body { padding: 16px; }
+  .fila-nueva { flex-direction: column; }
 }
+
+/* ── Sucursales / Depósitos — card unificada con sub-tabs ── */
+
+/* Card con header + botón de acción */
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--borde);
+}
+.card-header h3 {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--neo-text-3); margin: 0;
+}
+
+/* Sub-tabs de sucursales */
+.suc-tabs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.suc-tab {
+  padding: 5px 13px; border: 1px solid transparent; border-radius: var(--neo-r-xs);
+  background: none; font-size: 12px; font-weight: 500; color: var(--neo-text-2);
+  cursor: pointer; font-family: inherit;
+  transition: background var(--neo-t-fast), color var(--neo-t-fast), border-color var(--neo-t-fast);
+}
+.suc-tab:hover { background: var(--neo-bg-deep); color: var(--neo-text); }
+.suc-tab.activo { background: var(--neo-bg-deep); color: var(--neo-accent); font-weight: 700; border-color: var(--borde-fuerte); }
+.suc-tab-add {
+  padding: 4px 10px; border: 1px dashed var(--borde-fuerte); border-radius: var(--neo-r-xs);
+  background: none; font-size: 16px; line-height: 1; cursor: pointer; font-family: inherit;
+  color: var(--neo-text-3); margin-left: 4px;
+  transition: border-color var(--neo-t-fast), color var(--neo-t-fast);
+}
+.suc-tab-add:hover { border-color: var(--neo-accent); color: var(--neo-accent); }
+
+/* Panel del tab activo */
+.suc-form-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px;
+  padding: 16px 20px;
+}
+.suc-form-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 20px; border-top: 1px solid var(--borde);
+}
+.suc-form-footer label { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.suc-form-footer input[type=checkbox] { accent-color: var(--neo-accent); width: 15px; height: 15px; }
+.suc-dep-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; border-top: 2px solid var(--borde-fuerte);
+  background: var(--neo-bg-deep);
+}
+.suc-dep-titulo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--neo-text-3); }
+.suc-empty-state { padding: 32px 20px; text-align: center; color: var(--neo-text-3); font-size: 13px; }
+
+/* Botón acción primario */
+.btn-accion {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px; border: none; border-radius: var(--neo-r-xs);
+  background: var(--neo-accent); color: #fff;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+  cursor: pointer; font-family: inherit;
+  transition: background var(--neo-t-fast);
+}
+.btn-accion:hover  { background: var(--neo-accent-h); }
+.btn-accion:active { transform: scale(.97); }
+
+/* Tabla genérica */
+.tabla {
+  width: 100%; border-collapse: collapse;
+}
+.tabla th {
+  text-align: left; font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .6px;
+  color: var(--color-ink); padding: 9px 16px;
+  border-bottom: 1px solid var(--borde-fuerte);
+  background: var(--neo-bg-deep); white-space: nowrap;
+}
+.tabla td {
+  padding: 9px 16px; font-size: 13px;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: middle; color: var(--neo-text);
+}
+.tabla tbody tr:last-child td { border-bottom: none; }
+.tabla tbody tr:hover { background: var(--color-bg-alt); }
+.tabla td.empty { color: var(--neo-text-3); font-style: italic; text-align: center; padding: 24px; }
+.tabla td.acciones { text-align: right; white-space: nowrap; }
+.tabla td.acciones .btn-mini + .btn-mini { margin-left: 4px; }
+
+/* Badges de estado */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 4px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+  background: var(--color-bg-alt); color: var(--neo-text-2);
+}
+.badge.ok   { background: rgba(39,174,96,.12); color: var(--neo-success, #27ae60); }
+.badge.warn { background: rgba(243,156,18,.12); color: var(--neo-warning, #f39c12); }
+
+/* Checkbox en forma de check-label dentro de form-group */
+.form-group.form-check { flex-direction: row; align-items: center; gap: 8px; }
+.form-group.form-check label { font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+.form-group.form-check input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--neo-accent); cursor: pointer; flex-shrink: 0; }
+
+/* Modales del tab (override para display:none/flex en vez del sistema .abierto) */
+#modal-sucursal, #modal-deposito {
+  opacity: 1 !important; visibility: visible !important;
+  pointer-events: auto !important;
+  transition: none !important;
+}
+.modal-body {
+  padding: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.modal-footer {
+  display: flex; justify-content: flex-end; gap: 8px;
+}
+.modal-body .form-group label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .6px; color: var(--neo-text-3); margin-bottom: 2px;
+}
+/* Desplegable de sucursales en la tabla de usuarios */
+.suc-menu {
+  /* fixed + coordenadas al abrir: escapa del overflow de .table-wrap */
+  position: fixed; z-index: 60;
+  background: var(--neo-bg); border-radius: var(--neo-r-sm); box-shadow: var(--neo-e3);
+  padding: 10px 12px; min-width: 180px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.suc-menu label { display: flex; gap: 7px; align-items: center; font-size: 12px; cursor: pointer; white-space: nowrap; color: var(--neo-text); }
+.suc-menu label input { accent-color: var(--neo-accent); cursor: pointer; }
+.suc-menu label input:disabled { cursor: default; }
+.suc-menu label:has(input:disabled) { opacity: .45; cursor: default; }
+.suc-sep { border-top: 1px solid var(--borde); margin: 1px 0; }
 
 </style>
 </head>
@@ -90,204 +359,574 @@ table.cajas input[type="text"]:focus { border-color:var(--azul); }
 
 <div class="page-header">
   <h1>Configuración</h1>
-  <p>Datos fiscales, impresión y cajas del negocio</p>
+  <p>Datos del negocio y sucursales, datos contables y configuración avanzada</p>
 </div>
 
 <div class="tab-bar">
   <button class="tab-btn activo" data-tab="negocio">Datos del negocio</button>
-  <button class="tab-btn" data-tab="cajas">Datos contables / Cajas</button>
-  <button class="tab-btn" data-tab="usuarios">Usuarios</button>
-  <button class="tab-btn" data-tab="avanzado">Avanzado</button>
+  <button class="tab-btn" data-tab="contables">Datos contables</button>
+  <button class="tab-btn" data-tab="avanzado">Configuración avanzada</button>
 </div>
 
 <div class="contenido">
 <div class="contenido-inner">
 
-  <div class="panel activo" id="panel-negocio">
+  <!-- ── Panel: Datos contables ── -->
+  <div class="panel" id="panel-contables">
+  <div class="cols cols-3">
+  <div class="col">
 
     <div class="card">
       <div class="card-titulo">Datos fiscales</div>
-      <div class="form-grid">
-        <div class="form-group full">
-          <label class="form-label">Razón social</label>
-          <input class="form-input" id="cfg-razon_social">
-        </div>
-        <div class="form-group">
-          <label class="form-label">CUIT</label>
-          <input class="form-input" id="cfg-cuit" placeholder="20396273455">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Condición IVA</label>
-          <input class="form-input" id="cfg-condicion_iva">
-        </div>
-        <div class="form-group">
-          <label class="form-label">IIBB</label>
-          <input class="form-input" id="cfg-iibb">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Teléfono</label>
-          <input class="form-input" id="cfg-telefono">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Punto de venta</label>
-          <input class="form-input" type="number" min="1" id="cfg-punto_venta">
-        </div>
-        <div class="form-group">
-          <label class="form-label">% IVA</label>
-          <input class="form-input" type="number" min="0" max="100" step="0.01" id="cfg-iva_porcentaje">
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Domicilio</label>
-          <input class="form-input" id="cfg-domicilio">
-        </div>
-        <div class="form-group full">
-          <label class="form-label">Website</label>
-          <input class="form-input" id="cfg-website">
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Razón social</label>
+            <input class="form-input" id="cfg-razon_social">
+          </div>
+          <div class="form-group">
+            <label class="form-label">CUIT</label>
+            <input class="form-input" id="cfg-cuit" placeholder="20396273455">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Condición IVA</label>
+            <input class="form-input" id="cfg-condicion_iva">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IIBB</label>
+            <input class="form-input" id="cfg-iibb">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Teléfono</label>
+            <input class="form-input" id="cfg-telefono">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Punto de venta</label>
+            <input class="form-input" type="number" min="1" id="cfg-punto_venta">
+          </div>
+          <div class="form-group">
+            <label class="form-label">% IVA</label>
+            <input class="form-input" type="number" min="0" max="100" step="0.01" id="cfg-iva_porcentaje">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Tipos de comprobante habilitados</label>
+            <div class="checkbox-group">
+              <label class="checkbox-item"><input type="checkbox" id="tipo-FC B-ELECT" value="FC B-ELECT"> Factura B</label>
+              <label class="checkbox-item"><input type="checkbox" id="tipo-FC A-ELECT" value="FC A-ELECT"> Factura A</label>
+              <label class="checkbox-item"><input type="checkbox" id="tipo-FC C-ELECT" value="FC C-ELECT"> Factura C</label>
+              <label class="checkbox-item"><input type="checkbox" id="tipo-REMITO"    value="REMITO">     Remito</label>
+              <label class="checkbox-item"><input type="checkbox" id="tipo-PRESUPUESTO" value="PRESUPUESTO"> Presupuesto</label>
+            </div>
+            <div class="form-hint">Si ninguno está seleccionado, todos quedan habilitados.</div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Domicilio</label>
+            <input class="form-input" id="cfg-domicilio">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Website</label>
+            <input class="form-input" id="cfg-website">
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-titulo">Logo</div>
-        <div class="logo-row">
-          <div class="logo-preview" id="logo-preview"><img src="/Logos/logo_background.png?t=0" id="logo-preview-img" alt=""></div>
-          <div>
-            <input type="file" id="logo-file" accept="image/png,image/jpeg,image/gif,image/webp">
-            <div class="form-hint">Se usa en el menú de todas las páginas y en los comprobantes PDF.</div>
-          </div>
-        </div>
-      </div>
+  </div><!-- /col -->
+  <div class="col">
 
-      <div class="card">
-        <div class="card-titulo">Color del sistema</div>
-        <div id="tema-swatches" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:4px"></div>
-        <div class="form-hint">El color principal afecta botones, bordes y destacados en todo el sistema.</div>
-      </div>
+    <div class="card">
+      <div class="card-titulo">Facturación electrónica AFIP</div>
+      <div class="card-body">
+        <div id="afip-estado-row"></div>
 
-      <div class="card">
-        <div class="card-titulo">Impresión</div>
-        <div class="form-grid">
-          <div class="form-group full">
-            <label class="form-label">Impresora por defecto</label>
-            <select class="form-select" id="cfg-impresora_nombre"><option value="">Cargando impresoras…</option></select>
+        <details class="afip-pasos-details" id="afip-pasos-details" open>
+          <summary>Cómo hacer el trámite en ARCA (paso a paso)</summary>
+          <div class="afip-pasos">
+            <div class="afip-paso">
+              <div class="afip-paso-num">1</div>
+              <div class="afip-paso-body">
+                <strong>Tener clave fiscal nivel 3</strong>
+                Si solo tenés nivel 2, pedí la suba de nivel en cualquier agencia de ARCA o por TAD.
+              </div>
+            </div>
+            <div class="afip-paso">
+              <div class="afip-paso-num">2</div>
+              <div class="afip-paso-body">
+                <strong>Adherir "Administración de Certificados Digitales"</strong>
+                En ARCA: Administrador de Relaciones → Adherir Servicio → ARCA → Servicios Interactivos → Administración de Certificados Digitales → confirmar.
+              </div>
+            </div>
+            <div class="afip-paso">
+              <div class="afip-paso-num">3</div>
+              <div class="afip-paso-body">
+                <strong>Generar la clave y el CSR acá abajo</strong>
+                Completá el alias y hacé clic en "Generar clave y CSR nuevo" — se descarga un archivo <code>.csr</code>. No hace falta entender qué es, solo guardalo.
+              </div>
+            </div>
+            <div class="afip-paso">
+              <div class="afip-paso-num">4</div>
+              <div class="afip-paso-body">
+                <strong>Subir el CSR a ARCA y volver con el certificado</strong>
+                En ARCA, misma sección → "Agregar alias" → subí el <code>.csr</code> que descargaste → ARCA te da para descargar el certificado firmado (no es un <code>.p12</code>). Volvé acá y subilo donde dice "Certificado firmado".
+              </div>
+            </div>
+            <div class="afip-paso">
+              <div class="afip-paso-num">5</div>
+              <div class="afip-paso-body">
+                <strong>Adherir "Facturación Electrónica"</strong>
+                En ARCA: Adherir Servicio → ARCA → WebServices → Facturación Electrónica. Al confirmar, hacé clic en "BUSCAR" al lado de "Representante" y elegí el alias del paso 3 — aunque ya aparezca cargado, si no hacés esto ARCA rechaza la adhesión.
+              </div>
+            </div>
+            <div class="afip-paso">
+              <div class="afip-paso-num">6</div>
+              <div class="afip-paso-body">
+                <strong>Punto de venta</strong>
+                Tiene que estar creado en ARCA. El número se carga en la pestaña "Datos del negocio" de esta misma pantalla.
+              </div>
+            </div>
           </div>
+        </details>
+
+        <div class="form-grid" style="margin-top:12px">
           <div class="form-group full">
-            <label class="form-label">Carpeta donde guardar copia de cada comprobante</label>
-            <input class="form-input" id="cfg-carpeta_comprobantes" placeholder="C:\Logos\comprobantes">
-            <div class="form-hint">Ruta en este servidor. Se guarda una copia automática de cada comprobante generado.</div>
+            <label class="form-label">Alias del certificado</label>
+            <input type="text" class="form-input" id="afip-alias" placeholder="Ej: LogosPOS">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Entorno</label>
+            <select class="form-select" id="afip-entorno">
+              <option value="homologacion">Homologación (pruebas)</option>
+              <option value="produccion">Producción</option>
+            </select>
           </div>
         </div>
         <div class="btn-row">
-          <button class="btn btn-sec" id="btn-probar-impresion">Probar impresión</button>
+          <button class="btn btn-ok" id="btn-generar-csr">Generar clave y CSR nuevo</button>
         </div>
+        <div id="afip-csr-resultado"></div>
+
+        <div class="form-group full" id="afip-subir-firmado-grupo" style="display:none;margin-top:10px">
+          <label class="form-label">Certificado firmado (descargado de ARCA)</label>
+          <input type="file" class="form-input" id="afip-cert-firmado" accept=".pem,.crt,.cer,.txt">
+          <div class="btn-row">
+            <button class="btn btn-ok" id="btn-subir-firmado">Guardar certificado</button>
+          </div>
+        </div>
+
+        <details style="margin-top:14px;font-size:12px">
+          <summary style="cursor:pointer;font-weight:600">Subir un archivo .p12 en vez (opción avanzada)</summary>
+          <div class="form-grid" style="margin-top:10px">
+            <div class="form-group full">
+              <label class="form-label">Nuevo certificado digital (.p12)</label>
+              <input type="file" class="form-input" id="afip-cert-file" accept=".p12,.pfx">
+              <div class="form-hint">Subir un nuevo archivo reemplaza el anterior.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Contraseña del .p12</label>
+              <input type="password" class="form-input" id="afip-cert-pass" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ok" id="btn-subir-cert">Guardar certificado</button>
+          </div>
+        </details>
       </div>
     </div>
 
-    <div class="btn-row">
-      <button class="btn btn-ok" id="btn-guardar">Guardar cambios</button>
-    </div>
+  </div><!-- /col -->
+  <div class="col">
 
-  </div>
-
-  <div class="panel" id="panel-cajas">
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-titulo">Backup de la base de datos</div>
-        <div class="form-grid">
-          <div class="form-group full">
-            <label class="form-label">Carpeta de backups</label>
-            <input class="form-input" id="cfg-carpeta_backups" placeholder="C:\Logos\backups">
-          </div>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-ok" id="btn-guardar-carpeta-backups">Guardar carpeta</button>
-          <button class="btn btn-sec" id="btn-backup-ahora">Backup ahora</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-titulo">Seguridad</div>
-        <div class="form-grid">
-          <div class="form-group full">
-            <label class="form-label">Clave de autorización para eliminar ventas</label>
-            <input class="form-input" type="password" id="cfg-clave_autorizacion" placeholder="(sin cambios)" autocomplete="new-password">
-            <div class="form-hint" id="cfg-clave-hint">Los usuarios sin rol Admin deberán ingresar esta clave para eliminar remitos/presupuestos/facturas en Ventas.</div>
-          </div>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-ok" id="btn-guardar-clave">Guardar clave</button>
-        </div>
+    <div class="card">
+      <div class="card-titulo">Comportamiento de ventas</div>
+      <div class="card-body">
+        <label class="checkbox-item" style="font-size:13px;gap:10px;cursor:pointer">
+          <input type="checkbox" id="cfg-ventas_sin_stock">
+          Permitir ventas sin stock suficiente (el stock puede quedar negativo)
+        </label>
+        <div class="form-hint" style="margin-top:8px">Si está activo, el POS permite confirmar una venta aunque el producto no tenga stock disponible. El stock resultante quedará en negativo.</div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-titulo">Cajas</div>
-      <div class="form-hint" style="margin-bottom:14px">El tipo define quién puede usar cada caja: los usuarios "Admin" pueden usar cualquiera, los usuarios "User" solo las de tipo Venta.</div>
-      <div class="table-wrap">
-        <table class="cajas">
-          <thead><tr><th>Nombre</th><th style="width:130px">Tipo</th><th style="width:90px">Activa</th><th style="width:90px"></th></tr></thead>
-          <tbody id="cajas-tbody"></tbody>
-        </table>
-      </div>
-      <div class="fila-nueva">
-        <input type="text" id="caja-nueva-nombre" placeholder="Nombre de la nueva caja">
-        <select class="form-select" id="caja-nueva-tipo" style="flex:0 0 130px">
-          <option value="venta">Venta</option>
-          <option value="compra">Compra</option>
-        </select>
-        <button class="btn btn-sec" id="btn-caja-agregar">Agregar caja</button>
+      <div class="card-titulo">Terminales Posnet</div>
+      <div class="card-body">
+        <div class="form-hint" style="margin-bottom:14px">Cada terminal aparecerá como un campo de cierre en la pantalla de Caja (X / Z). Ingresá el nombre o número que identifica cada dispositivo.</div>
+        <div class="table-wrap">
+          <table class="cajas">
+            <thead><tr><th>Nombre / Identificación</th><th style="width:90px"></th></tr></thead>
+            <tbody id="posnet-tbody"></tbody>
+          </table>
+        </div>
+        <div class="fila-nueva">
+          <input type="text" id="posnet-nueva-nombre" class="form-input" placeholder="Ej: Terminal 1, Naranja X, etc.">
+          <button class="btn btn-sec" id="btn-posnet-agregar">Agregar terminal</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ok" id="btn-posnet-guardar">Guardar terminales</button>
+        </div>
       </div>
     </div>
 
+  </div><!-- /col -->
+  </div><!-- /cols -->
+
   </div>
 
-  <div class="panel" id="panel-usuarios">
+  <!-- ── Panel: Datos del negocio ── -->
+  <div class="panel activo" id="panel-negocio">
+  <div class="cols cols-negocio">
+  <div class="col">
 
     <div class="card">
       <div class="card-titulo">Usuarios</div>
-      <div class="form-hint" style="margin-bottom:14px">El rol "Admin" entra directo a la caja de tipo Compra. El rol "User" elige entre las cajas de tipo Venta al iniciar sesión.</div>
-      <div class="table-wrap">
-        <table class="cajas">
-          <thead><tr><th>Nombre</th><th style="width:120px">Rol</th><th style="width:140px">Nuevo PIN</th><th style="width:90px">Activo</th><th style="width:90px"></th></tr></thead>
-          <tbody id="usuarios-tbody"></tbody>
-        </table>
-      </div>
-      <div class="fila-nueva">
-        <input type="text" id="usuario-nuevo-nombre" placeholder="Nombre">
-        <select class="form-select" id="usuario-nuevo-rol" style="flex:0 0 120px">
-          <option value="user">User</option>
-          <option value="admin">Admin</option>
-        </select>
-        <input type="text" id="usuario-nuevo-pin" placeholder="PIN (4-6 dígitos)" style="flex:0 0 140px" inputmode="numeric">
-        <button class="btn btn-sec" id="btn-usuario-agregar">Agregar usuario</button>
+      <div class="card-body">
+        <div class="form-hint" style="margin-bottom:14px">"Admin" tiene acceso total y entra directo a la caja de tipo Compra. "Vendedor" y "Encargado" son plantillas de permisos sobre el rol User: el usuario nace con esos accesos y podés afinarlos cuando quieras con el botón <b>Permisos</b>.</div>
+        <div class="table-wrap">
+          <table class="cajas">
+            <thead><tr><th>Nombre</th><th style="width:120px">Rol</th><th style="width:150px">Sucursales</th><th style="width:140px">Nuevo PIN</th><th style="width:90px">Activo</th><th style="width:110px"></th></tr></thead>
+            <tbody id="usuarios-tbody"></tbody>
+          </table>
+        </div>
+        <div class="fila-nueva">
+          <input type="text" id="usuario-nuevo-nombre" class="form-input" placeholder="Nombre">
+          <select class="form-select" id="usuario-nuevo-rol" style="flex:0 0 140px" title="Vendedor y Encargado son plantillas de permisos (ajustables después); Admin tiene acceso total">
+            <option value="vendedor">Vendedor</option>
+            <option value="encargado">Encargado</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input type="text" id="usuario-nuevo-pin" class="form-input" placeholder="PIN (4-6 dígitos)" style="flex:0 0 160px" inputmode="numeric">
+          <button class="btn btn-sec" id="btn-usuario-agregar">Agregar usuario</button>
+        </div>
       </div>
     </div>
 
+    <!-- Sucursales y Depósitos — card unificada con sub-tabs -->
+    <div class="card" id="card-suc-deps">
+      <div class="card-header">
+        <h3>Sucursales y Depósitos</h3>
+        <div class="suc-tabs" id="suc-tabs">
+          <button class="suc-tab-add" id="btn-nueva-sucursal" title="Agregar sucursal">+</button>
+        </div>
+      </div>
+      <div id="suc-panel"><div class="suc-empty-state">Cargando…</div></div>
+    </div>
+
+  </div><!-- /col -->
+  <div class="col">
+
+      <div class="card">
+        <div class="card-titulo">Cajas</div>
+        <div class="card-body">
+          <div class="form-hint" style="margin-bottom:14px">El tipo define quién puede usar cada caja: los usuarios "Admin" pueden usar cualquiera, los usuarios "User" solo las de tipo Venta.</div>
+          <div id="cajas-aviso-venta" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:var(--neo-r-sm);background:rgba(243,156,18,.12);color:var(--neo-warning);font-size:13px;font-weight:600">
+            ⚠ No hay ninguna caja de tipo Venta activa: los usuarios no administradores no van a poder iniciar sesión.
+          </div>
+          <div class="table-wrap">
+            <table class="cajas">
+              <thead><tr><th>Nombre</th><th style="width:130px">Tipo</th><th style="width:90px">Activa</th><th style="width:110px"></th></tr></thead>
+              <tbody id="cajas-tbody"></tbody>
+            </table>
+          </div>
+          <div class="fila-nueva">
+            <input type="text" id="caja-nueva-nombre" class="form-input" placeholder="Nombre de la nueva caja">
+            <select class="form-select" id="caja-nueva-tipo" style="flex:0 0 130px">
+              <option value="venta">Venta</option>
+              <option value="compra">Compra</option>
+            </select>
+            <button class="btn btn-sec" id="btn-caja-agregar">Agregar caja</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-titulo">Logo</div>
+        <div class="card-body">
+          <div class="logo-row">
+            <div class="logo-preview" id="logo-preview">
+              <img src="/Logos/api/configuracion/logo?t=0" id="logo-preview-img" alt="">
+            </div>
+            <div>
+              <input type="file" id="logo-file" accept="image/png,image/jpeg,image/gif,image/webp">
+              <div class="form-hint" style="margin-top:8px">Se usa en los comprobantes PDF.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+  </div><!-- /col -->
+  </div><!-- /cols -->
+
   </div>
 
+  <!-- ── Panel: Configuración avanzada ── -->
   <div class="panel" id="panel-avanzado">
 
-    <div class="card" style="border-color:#E8B4B4">
-      <div class="card-titulo" style="color:var(--rojo); border-bottom-color:#F3D2D2">Zona de peligro</div>
-      <div class="form-hint" style="margin-bottom:14px">
-        Restablecer de fábrica borra <b>todos</b> los datos operativos (productos, clientes, ventas,
-        compras, movimientos, cajas y usuarios) y deja el sistema como recién instalado. Se genera un
-        backup completo antes de borrar nada. Esta acción no se puede deshacer.
-      </div>
-      <div class="form-grid">
-        <div class="form-group full">
-          <label class="form-label">Escribí BORRAR TODO para habilitar el botón</label>
-          <input class="form-input" id="rf-confirmacion" placeholder="BORRAR TODO" autocomplete="off">
+    <!-- ── Sección 1: Configuración ── -->
+    <div class="avz-seccion">Configuración</div>
+    <div class="cols cols-avz">
+      <div class="col">
+        <div class="card">
+          <div class="card-titulo">Seguridad</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Clave de autorización para eliminar ventas</label>
+                <input class="form-input" type="password" id="cfg-clave_autorizacion" placeholder="(sin cambios)" autocomplete="new-password">
+                <div class="form-hint" id="cfg-clave-hint">Los usuarios sin rol Admin deberán ingresar esta clave para eliminar remitos/presupuestos/facturas en Ventas.</div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="form-group full" id="rf-clave-grupo" style="display:none">
-          <label class="form-label">Clave de autorización</label>
-          <input class="form-input" type="password" id="rf-clave" autocomplete="new-password">
+        <div class="card">
+          <div class="card-titulo">Este equipo</div>
+          <div class="card-body">
+            <div class="form-hint" style="margin-bottom:14px">El nombre de este equipo aparece en el log de acciones para identificar desde qué PC se realizó cada operación. Se guarda solo en este navegador.</div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Nombre del equipo</label>
+                <input class="form-input" id="cfg-device-name" placeholder="Ej: Caja 1, Administración…" maxlength="100">
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ok" id="btn-guardar-device">Guardar nombre</button>
+            </div>
+            <div class="form-grid" id="cfg-version-wrap" style="margin-top:14px;display:none">
+              <div class="form-group full">
+                <label class="form-label">Versión instalada</label>
+                <div class="form-hint" id="cfg-app-version" style="font-size:13px;font-weight:600;color:var(--neo-text)">—</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="btn-row">
-        <button class="btn btn-mini danger" style="padding:10px 20px; font-size:var(--fs-sm)" id="btn-reset-fabrica" disabled>Restablecer de fábrica</button>
+      <div class="col">
+        <div class="card">
+          <div class="card-titulo">Impresión</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Impresora por defecto</label>
+                <select class="form-select" id="cfg-impresora_nombre">
+                  <option value="">Cargando impresoras…</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Carpeta donde guardar copia de cada comprobante</label>
+                <input class="form-input" id="cfg-carpeta_comprobantes" placeholder="C:\Logos\comprobantes">
+                <div class="form-hint">Ruta en este servidor. Se guarda una copia automática de cada comprobante generado.</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sec" id="btn-probar-impresion">Probar impresión</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-titulo">Backup de la base de datos</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Carpeta de backups</label>
+                <input class="form-input" id="cfg-carpeta_backups" placeholder="Vacío = C:\ProgramData\LogosPOS\backups (automático)">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Carpeta secundaria (copia externa)</label>
+                <input class="form-input" id="cfg-carpeta_backups_secundaria" placeholder="Unidad de red o carpeta sincronizada a la nube (Drive, Dropbox)">
+              </div>
+            </div>
+            <div class="form-group full" style="margin-top:10px">
+              <label class="check-label">
+                <input type="checkbox" id="cfg-backup_auto_cierre">
+                Hacer backup automáticamente al cerrar el turno diario (Z)
+              </label>
+            </div>
+            <p id="backup-estado-linea" style="margin:10px 0 0;font-size:13px;color:var(--texto-secundario,#666)"></p>
+            <div class="btn-row">
+              <button class="btn btn-sec" id="btn-backup-ahora">Backup ahora</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sección 2: Integraciones ── -->
+    <div class="avz-seccion">Integraciones</div>
+    <div class="cols cols-3">
+      <div class="col">
+        <div class="card">
+          <div class="card-titulo">MercadoPago</div>
+          <div class="card-body">
+            <div class="form-hint" style="margin-bottom:14px">Generá links de pago QR desde Ventas para que el cliente pague con MercadoPago.</div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Access Token de producción</label>
+                <input class="form-input" type="password" id="cfg-mp_access_token" placeholder="APP_USR-..." autocomplete="new-password">
+              </div>
+            </div>
+            <div id="cfg-mp-estado" style="margin:8px 0 4px;font-size:13px"></div>
+            <div class="btn-row">
+              <button class="btn btn-ok" id="btn-guardar-mp">Guardar MercadoPago</button>
+            </div>
+            <div style="margin-top:18px;padding:14px;background:#f5f5f5;border-radius:8px;border:1.5px dashed #ccc;opacity:.6;pointer-events:none">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+                <span style="font-size:12px;font-weight:700;background:#888;color:#fff;padding:2px 8px;border-radius:4px;letter-spacing:.5px">PRÓXIMAMENTE</span>
+                <span style="font-size:13px;font-weight:600;color:#555">Confirmación automática de pagos (Webhook)</span>
+              </div>
+              <div style="font-size:12px;color:#777;margin-bottom:10px">Cuando el sistema esté en un servidor con URL pública, MercadoPago podrá notificar automáticamente cada pago aprobado y registrarlo en caja sin intervención del cajero.</div>
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label class="form-label" style="color:#999">Webhook Secret</label>
+                  <input class="form-input" type="password" id="cfg-mp_webhook_secret" placeholder="Disponible con servidor público" disabled>
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" style="color:#999">URL del webhook</label>
+                  <input class="form-input" id="cfg-mp_webhook_url" readonly disabled placeholder="—" style="font-size:12px">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="card-titulo">WhatsApp Business</div>
+          <div class="card-body">
+            <div class="form-hint" style="margin-bottom:14px">Enviá comprobantes PDF al cliente directamente desde Ventas. Requiere cuenta Meta Business con número verificado y plantilla aprobada.</div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Phone Number ID</label>
+                <input class="form-input" id="cfg-wa_phone_id" placeholder="123456789012345">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Access Token permanente</label>
+                <input class="form-input" type="password" id="cfg-wa_token" placeholder="EAAxxxxx..." autocomplete="new-password">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Nombre de la plantilla aprobada</label>
+                <input class="form-input" id="cfg-wa_template_name" placeholder="envio_comprobante">
+                <div class="form-hint">La plantilla debe tener un header de tipo documento (PDF) y 4 variables en el cuerpo: nombre, tipo comprobante, número y total.</div>
+              </div>
+            </div>
+            <div id="cfg-wa-estado" style="margin:8px 0 4px;font-size:13px"></div>
+            <div class="btn-row">
+              <button class="btn btn-ok" id="btn-guardar-wa">Guardar WhatsApp</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="card-titulo">Email SMTP</div>
+          <div class="card-body">
+            <div class="form-hint" style="margin-bottom:14px">Enviá comprobantes PDF por mail directamente desde Ventas. Funciona en el sistema de escritorio sin depender de ningún cliente de correo instalado. Para Gmail necesitás activar verificación en dos pasos y generar una <em>App Password</em> de 16 caracteres.</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Servidor SMTP</label>
+                <input class="form-input" id="cfg-smtp_host" placeholder="smtp.gmail.com">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Puerto</label>
+                <input class="form-input" id="cfg-smtp_puerto" type="number" value="587" placeholder="587">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Seguridad</label>
+                <select class="form-input" id="cfg-smtp_seguridad">
+                  <option value="tls">TLS (recomendado · puerto 587)</option>
+                  <option value="ssl">SSL (puerto 465)</option>
+                  <option value="none">Sin cifrado</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Usuario SMTP</label>
+                <input class="form-input" id="cfg-smtp_usuario" placeholder="ventas@miempresa.com" autocomplete="off">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Contraseña / App Password</label>
+                <input class="form-input" id="cfg-smtp_clave" type="password" placeholder="Dejar vacío para no cambiar" autocomplete="new-password">
+                <div class="form-hint">Para Gmail: generá una App Password en myaccount.google.com/apppasswords (requiere 2FA activo).</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nombre del remitente</label>
+                <input class="form-input" id="cfg-smtp_de_nombre" placeholder="Ferretería López">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email remitente (From)</label>
+                <input class="form-input" id="cfg-smtp_de_email" type="email" placeholder="ventas@ferreteria.com">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Reply-To (opcional)</label>
+                <input class="form-input" id="cfg-smtp_reply_to" type="email" placeholder="Dirección a donde responden los clientes, si es distinta al remitente">
+              </div>
+            </div>
+            <div id="cfg-smtp-estado" style="margin:8px 0 4px;font-size:13px"></div>
+            <div class="btn-row" style="gap:8px">
+              <button class="btn btn-ok" id="btn-guardar-smtp">Guardar Email</button>
+              <button class="btn btn-sec" id="btn-probar-smtp">Probar conexión</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sección 3: Zona de peligro ── -->
+    <div class="avz-seccion avz-seccion-danger">Zona de peligro</div>
+
+    <div class="card danger-card" id="rb-card">
+      <div class="card-body">
+        <div class="card-titulo" style="margin-bottom:10px">Restaurar backup</div>
+        <div class="form-hint" style="margin-bottom:16px">
+          Reemplaza <b>todos</b> los datos actuales (productos, clientes, ventas, cajas, todo) por los
+          de un backup elegido. Antes de tocar nada se genera automáticamente un backup del estado
+          actual, por si el archivo elegido no era el correcto. La restauración en sí no se puede
+          deshacer, y la aplicación se reinicia sola al terminar. Puede tardar varios minutos con
+          backups grandes — no cierres la ventana.
+        </div>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Backup a restaurar (de la carpeta configurada)</label>
+            <select class="form-select" id="rb-archivo-select">
+              <option value="">Cargando backups disponibles…</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">…o subí un archivo .sql de otro lado</label>
+            <input type="file" class="form-input" id="rb-archivo-file" accept=".sql">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Escribí RESTAURAR BACKUP para habilitar el botón</label>
+            <input class="form-input" id="rb-confirmacion" placeholder="RESTAURAR BACKUP" autocomplete="off">
+          </div>
+          <div class="form-group full" id="rb-clave-grupo" style="display:none">
+            <label class="form-label">Clave de autorización</label>
+            <input class="form-input" type="password" id="rb-clave" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-restaurar-backup" disabled>Restaurar backup</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card danger-card">
+      <div class="card-body">
+        <div class="form-hint" style="margin-bottom:16px">
+          Restablecer de fábrica borra <b>todos</b> los datos operativos (productos, clientes, ventas,
+          compras, movimientos, cajas y usuarios) y deja el sistema como recién instalado. Se genera un
+          backup completo antes de borrar nada. Esta acción no se puede deshacer.
+        </div>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Escribí BORRAR TODO para habilitar el botón</label>
+            <input class="form-input" id="rf-confirmacion" placeholder="BORRAR TODO" autocomplete="off">
+          </div>
+          <div class="form-group full" id="rf-clave-grupo" style="display:none">
+            <label class="form-label">Clave de autorización</label>
+            <input class="form-input" type="password" id="rf-clave" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-reset-fabrica" disabled>Restablecer de fábrica</button>
+        </div>
       </div>
     </div>
 
@@ -295,6 +934,56 @@ table.cajas input[type="text"]:focus { border-color:var(--azul); }
 
 </div>
 </div>
+
+<!-- ═══ Modal de permisos granulares (estilo plano) ═══ -->
+<div id="perm-overlay" style="display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.45);align-items:center;justify-content:center">
+  <div style="background:#fff;border:1px solid var(--borde-fuerte);width:min(94vw,560px);max-height:88vh;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--borde-fuerte);background:var(--color-bg-alt);flex-shrink:0">
+      <h3 id="perm-titulo" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#9B9590;margin:0">Permisos</h3>
+      <button id="perm-cerrar" style="background:none;border:none;cursor:pointer;color:#9B9590;font-size:16px;line-height:1;padding:2px 6px">✕</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:16px 20px">
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <button class="btn btn-sec" id="perm-tpl-vendedor" style="font-size:12px">Plantilla Vendedor</button>
+        <button class="btn btn-sec" id="perm-tpl-encargado" style="font-size:12px">Plantilla Encargado</button>
+      </div>
+      <div id="perm-checks" style="display:flex;flex-direction:column;gap:2px"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--borde-fuerte);flex-shrink:0">
+      <button class="btn btn-sec" id="perm-cancelar">Cancelar</button>
+      <button class="btn btn-ok" id="perm-guardar">Guardar permisos</button>
+    </div>
+  </div>
+</div>
+<div id="suc-floating" class="suc-menu" style="display:none"></div>
+<style>
+  #perm-overlay .btn { border-radius:0 !important; box-shadow:none !important; }
+  .perm-item { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; cursor:pointer; border-bottom:1px solid var(--color-bg-alt); }
+  .perm-item:last-child { border-bottom:none; }
+  .perm-item:hover { background:#FAFAF9; }
+  .perm-item input { margin-top:3px; flex-shrink:0; }
+  .perm-item span { display:flex; flex-direction:column; gap:1px; }
+  .perm-item b { font-size:13px; color:#111; font-weight:600; }
+  .perm-item small { font-size:11px; color:#9B9590; line-height:1.4; }
+</style>
+
+<!-- Modal: Depósito -->
+<div class="modal-overlay" id="modal-deposito" style="display:none;">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header"><h3 id="md-titulo">Nuevo depósito</h3><button class="modal-close" id="md-cerrar">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Nombre *</label><input id="md-nombre" type="text" class="form-input" placeholder="Ej: Depósito Norte"></div>
+      <div class="form-group"><label>Descripción</label><input id="md-descripcion" type="text" class="form-input"></div>
+      <div class="form-group form-check"><label><input id="md-activo" type="checkbox" checked> Activo</label></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-sec" id="md-cancelar">Cancelar</button>
+      <button class="btn-accion" id="md-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<button class="btn btn-ok" id="guardar-flotante">Guardar cambios</button>
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -317,12 +1006,6 @@ function esc(s) {
     ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 }
 
-function actualizarFecha() {
-  const f = $('fecha-hora');
-  if (f) f.textContent = new Date().toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' });
-}
-actualizarFecha();
-setInterval(actualizarFecha, 30000);
 
 // ── Tabs ─────────────────────────────────────────────────────
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -348,49 +1031,54 @@ async function cargarConfig() {
   $('cfg-website').value              = configActual.website || '';
   $('cfg-punto_venta').value          = configActual.punto_venta || 1;
   $('cfg-iva_porcentaje').value       = configActual.iva_porcentaje || 21;
+  // Tipos habilitados
+  const tiposEnabled = Array.isArray(configActual.tipos_habilitados) ? configActual.tipos_habilitados : [];
+  ['FC A-ELECT','FC B-ELECT','FC C-ELECT','REMITO','PRESUPUESTO'].forEach(t => {
+    const el = document.getElementById('tipo-' + t);
+    if (el) el.checked = tiposEnabled.length === 0 || tiposEnabled.includes(t);
+  });
   $('cfg-carpeta_comprobantes').value = configActual.carpeta_comprobantes || '';
   $('cfg-carpeta_backups').value      = configActual.carpeta_backups || '';
+  $('cfg-carpeta_backups_secundaria').value = configActual.carpeta_backups_secundaria || '';
+  $('cfg-backup_auto_cierre').checked  = !!(configActual.backup_auto_cierre);
+  $('cfg-ventas_sin_stock').checked    = !!(configActual.ventas_sin_stock);
   $('cfg-clave_autorizacion').value   = '';
   $('rf-clave-grupo').style.display   = configActual.clave_autorizacion_configurada ? '' : 'none';
+  $('rb-clave-grupo').style.display   = configActual.clave_autorizacion_configurada ? '' : 'none';
   $('cfg-clave-hint').textContent = (configActual.clave_autorizacion_configurada
     ? 'Clave configurada. '
     : 'Todavía no hay clave configurada — los usuarios no Admin podrán eliminar libremente. ')
     + 'Los usuarios sin rol Admin deberán ingresar esta clave para eliminar remitos/presupuestos/facturas en Ventas.';
-  renderSwatches(configActual.color_tema || 'bordo');
+  posnetTerminales = Array.isArray(configActual.posnet_terminales) ? configActual.posnet_terminales : [];
+  renderPosnetTabla();
+  renderAfipEstado(configActual);
+  $('afip-entorno').value = configActual.afip_entorno || 'homologacion';
+  if (!$('afip-alias').value) $('afip-alias').value = configActual.nombre_fantasia || configActual.razon_social || '';
+  // Integraciones — los tokens no se devuelven por la API, inputs quedan vacíos
+  $('cfg-wa_phone_id').value      = configActual.wa_phone_id || '';
+  $('cfg-wa_template_name').value = configActual.wa_template_name || 'envio_comprobante';
+  const mpEst = $('cfg-mp-estado');
+  mpEst.textContent  = configActual.mp_configurado ? '✓ MercadoPago configurado' : 'Sin configurar';
+  mpEst.style.color  = configActual.mp_configurado ? 'var(--neo-ok)' : '#888';
+  const waEst = $('cfg-wa-estado');
+  waEst.textContent  = configActual.wa_configurado ? '✓ WhatsApp configurado' : 'Sin configurar';
+  waEst.style.color  = configActual.wa_configurado ? 'var(--neo-ok)' : '#888';
+  cargarSmtpUI(configActual);
 }
 
-let temaSeleccionado = 'bordo';
-
-function renderSwatches(temaActual) {
-  temaSeleccionado = temaActual;
-  const temas = window.LOGOS_TEMAS || {};
-  const wrap  = $('tema-swatches');
-  wrap.innerHTML = '';
-  Object.entries(temas).forEach(([key, t]) => {
-    const btn = document.createElement('button');
-    btn.className = 'swatch' + (key === temaActual ? ' activo' : '');
-    btn.title = t.label;
-    btn.style.background = t.primary;
-    btn.addEventListener('click', async () => {
-      temaSeleccionado = key;
-      wrap.querySelectorAll('.swatch').forEach(s => s.classList.remove('activo'));
-      btn.classList.add('activo');
-      window.LOGOS_aplicarTema(key);
-      // Guardar inmediatamente sin recolectar todo el formulario
-      try {
-        const r = await fetch(`${API}/configuracion`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...recolectarConfig(), color_tema: key }),
-        });
-        const d = await r.json();
-        if (!r.ok) toast(d.error || 'Error al guardar el tema', 'err');
-        else toast(`Tema ${t.label} aplicado`, 'ok');
-      } catch { toast('Error de conexión', 'err'); }
-    });
-    wrap.appendChild(btn);
-  });
+function renderAfipEstado(cfg) {
+  const div = $('afip-estado-row');
+  if (cfg.afip_configurado) {
+    const entorno = cfg.afip_entorno === 'produccion' ? 'Producción' : 'Homologación';
+    const venc    = cfg.afip_cert_vencimiento ? ` — vence el ${cfg.afip_cert_vencimiento}` : '';
+    div.innerHTML = `<div class="afip-estado ok"><span class="afip-dot"></span>Certificado cargado · ${esc(entorno)}${esc(venc)}</div>`;
+  } else {
+    div.innerHTML = `<div class="afip-estado warn"><span class="afip-dot"></span>Sin certificado — las facturas electrónicas no van a funcionar hasta que lo configures.</div>`;
+  }
+  const detalles = $('afip-pasos-details');
+  if (detalles) detalles.open = !cfg.afip_configurado;
 }
+
 
 async function cargarImpresoras() {
   const sel = $('cfg-impresora_nombre');
@@ -419,11 +1107,17 @@ function recolectarConfig() {
     website:              $('cfg-website').value.trim(),
     punto_venta:          parseInt($('cfg-punto_venta').value) || 1,
     iva_porcentaje:       parseFloat($('cfg-iva_porcentaje').value) || 21,
+    tipos_habilitados:    ['FC A-ELECT','FC B-ELECT','FC C-ELECT','REMITO','PRESUPUESTO']
+                            .filter(t => { const el = document.getElementById('tipo-' + t); return el && el.checked; }),
     impresora_nombre:     $('cfg-impresora_nombre').value,
     carpeta_comprobantes: $('cfg-carpeta_comprobantes').value.trim(),
     carpeta_backups:      $('cfg-carpeta_backups').value.trim(),
+    carpeta_backups_secundaria: $('cfg-carpeta_backups_secundaria').value.trim(),
+    backup_auto_cierre:   $('cfg-backup_auto_cierre').checked ? 1 : 0,
+    ventas_sin_stock:     $('cfg-ventas_sin_stock').checked   ? 1 : 0,
     clave_autorizacion:   $('cfg-clave_autorizacion').value,
-    color_tema:           temaSeleccionado,
+    wa_phone_id:          $('cfg-wa_phone_id').value.trim(),
+    wa_template_name:     $('cfg-wa_template_name').value.trim(),
   };
 }
 
@@ -442,15 +1136,188 @@ async function guardarConfig() {
       ? 'Clave configurada. '
       : 'Todavía no hay clave configurada — los usuarios no Admin podrán eliminar libremente. ')
       + 'Los usuarios sin rol Admin deberán ingresar esta clave para eliminar remitos/presupuestos/facturas en Ventas.';
+    limpiarCambios();
     toast('Configuración guardada', 'ok');
   } catch {
     toast('Error de conexión', 'err');
   }
 }
 
-$('btn-guardar').addEventListener('click', guardarConfig);
-$('btn-guardar-carpeta-backups').addEventListener('click', guardarConfig);
-$('btn-guardar-clave').addEventListener('click', guardarConfig);
+$('guardar-flotante').addEventListener('click', guardarConfig);
+
+// ── Cambios sin guardar: botón flotante + aviso al salir ─────
+// Solo los campos que persiste guardarConfig() (recolectarConfig). Los que
+// tienen guardado propio (cajas, usuarios, posnet, tokens MP/WA, certificado,
+// logo, sucursales, nombre de equipo) no marcan el estado sucio.
+const CAMPOS_CONFIG = new Set([
+  'cfg-razon_social', 'cfg-cuit', 'cfg-condicion_iva', 'cfg-domicilio', 'cfg-iibb',
+  'cfg-telefono', 'cfg-website', 'cfg-punto_venta', 'cfg-iva_porcentaje',
+  'cfg-impresora_nombre', 'cfg-carpeta_comprobantes', 'cfg-carpeta_backups',
+  'cfg-carpeta_backups_secundaria', 'cfg-backup_auto_cierre', 'cfg-ventas_sin_stock',
+  'cfg-clave_autorizacion', 'cfg-wa_phone_id', 'cfg-wa_template_name',
+]);
+let hayCambios = false;
+
+function esCampoConfig(el) {
+  return el && el.id && (CAMPOS_CONFIG.has(el.id) || el.id.startsWith('tipo-'));
+}
+function marcarCambio()   { hayCambios = true;  $('guardar-flotante').classList.add('visible'); }
+function limpiarCambios() { hayCambios = false; $('guardar-flotante').classList.remove('visible'); }
+
+document.addEventListener('input',  e => { if (esCampoConfig(e.target)) marcarCambio(); });
+document.addEventListener('change', e => { if (esCampoConfig(e.target)) marcarCambio(); });
+
+// Links que salen de la página (el menú de navegación): confirmación propia,
+// porque en Electron el diálogo nativo de beforeunload no se muestra.
+// Las pestañas internas son <button>, así que nunca pasan por acá.
+document.addEventListener('click', (e) => {
+  if (!hayCambios) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target === '_blank' || a.getAttribute('href').startsWith('#')) return;
+  e.preventDefault();
+  confirmarModal('Hay cambios sin guardar en la configuración. ¿Salir igualmente?', {
+    titulo: 'Cambios sin guardar', confirmLabel: 'Salir sin guardar', danger: true,
+  }).then(ok => {
+    if (ok) { hayCambios = false; location.href = a.href; }
+  });
+});
+
+// Respaldo para recarga/cierre en navegador común
+window.addEventListener('beforeunload', (e) => {
+  if (!hayCambios) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+// ── MercadoPago ───────────────────────────────────────────────
+$('btn-guardar-mp').addEventListener('click', async () => {
+  const btn = $('btn-guardar-mp');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  try {
+    const res = await fetch(`${API}/configuracion`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...recolectarConfig(),
+        mp_access_token:   $('cfg-mp_access_token').value.trim(),
+        mp_webhook_secret: $('cfg-mp_webhook_secret').value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || 'Error al guardar', 'err'); return; }
+    configActual = data;
+    $('cfg-mp_access_token').value   = '';
+    $('cfg-mp_webhook_secret').value = '';
+    const est = $('cfg-mp-estado');
+    est.textContent = data.mp_configurado ? '✓ MercadoPago configurado' : 'Sin configurar';
+    est.style.color = data.mp_configurado ? 'var(--neo-ok)' : '#888';
+    limpiarCambios();
+    toast('MercadoPago guardado', 'ok');
+  } catch { toast('Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Guardar MercadoPago'; }
+});
+
+// ── WhatsApp ──────────────────────────────────────────────────
+$('btn-guardar-wa').addEventListener('click', async () => {
+  const btn = $('btn-guardar-wa');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  try {
+    const res = await fetch(`${API}/configuracion`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...recolectarConfig(),
+        wa_token: $('cfg-wa_token').value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || 'Error al guardar', 'err'); return; }
+    configActual = data;
+    $('cfg-wa_token').value = '';
+    const est = $('cfg-wa-estado');
+    est.textContent = data.wa_configurado ? '✓ WhatsApp configurado' : 'Sin configurar';
+    est.style.color = data.wa_configurado ? 'var(--neo-ok)' : '#888';
+    limpiarCambios();
+    toast('WhatsApp guardado', 'ok');
+  } catch { toast('Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Guardar WhatsApp'; }
+});
+
+// ── Email SMTP ───────────────────────────────────────────────
+function cargarSmtpUI(cfg) {
+  $('cfg-smtp_host').value      = cfg.smtp_host      || '';
+  $('cfg-smtp_puerto').value    = cfg.smtp_puerto     || 587;
+  $('cfg-smtp_seguridad').value = cfg.smtp_seguridad  || 'tls';
+  $('cfg-smtp_usuario').value   = cfg.smtp_usuario    || '';
+  $('cfg-smtp_de_nombre').value = cfg.smtp_de_nombre  || '';
+  $('cfg-smtp_de_email').value  = cfg.smtp_de_email   || '';
+  $('cfg-smtp_reply_to').value  = cfg.smtp_reply_to   || '';
+  const est = $('cfg-smtp-estado');
+  est.textContent = cfg.smtp_configurado ? '✓ Email configurado' : 'Sin configurar';
+  est.style.color = cfg.smtp_configurado ? 'var(--neo-ok)' : '#888';
+}
+
+$('btn-guardar-smtp').addEventListener('click', async () => {
+  const btn = $('btn-guardar-smtp');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  try {
+    const res = await apiFetch(`${API}/configuracion/smtp`, {
+      method: 'POST',
+      body: JSON.stringify({
+        smtp_host:       $('cfg-smtp_host').value.trim(),
+        smtp_puerto:     parseInt($('cfg-smtp_puerto').value) || 587,
+        smtp_seguridad:  $('cfg-smtp_seguridad').value,
+        smtp_usuario:    $('cfg-smtp_usuario').value.trim(),
+        smtp_clave:      $('cfg-smtp_clave').value,
+        smtp_de_nombre:  $('cfg-smtp_de_nombre').value.trim(),
+        smtp_de_email:   $('cfg-smtp_de_email').value.trim(),
+        smtp_reply_to:   $('cfg-smtp_reply_to').value.trim(),
+      }),
+    });
+    if (!res) return;
+    configActual = res;
+    $('cfg-smtp_clave').value = '';
+    cargarSmtpUI(res);
+    toast('Configuración de email guardada', 'ok');
+  } finally { btn.disabled = false; btn.textContent = 'Guardar Email'; }
+});
+
+$('btn-probar-smtp').addEventListener('click', async () => {
+  const destino = $('cfg-smtp_de_email').value.trim() || $('cfg-smtp_usuario').value.trim();
+  if (!destino) { toast('Completá el email remitente antes de probar', 'err'); return; }
+  const btn = $('btn-probar-smtp');
+  btn.disabled = true; btn.textContent = 'Probando...';
+  try {
+    const res = await apiFetch(`${API}/mail/probar`, {
+      method: 'POST',
+      body: JSON.stringify({ para: destino }),
+    });
+    if (res?.ok) toast(`Mail de prueba enviado a ${destino}`, 'ok');
+  } finally { btn.disabled = false; btn.textContent = 'Probar conexión'; }
+});
+
+// ── Nombre de equipo (localStorage) ──────────────────────────
+(function () {
+  var input = $('cfg-device-name');
+  if (input) {
+    try { input.value = localStorage.getItem('logos_device_name') || ''; } catch(e) {}
+    $('btn-guardar-device').addEventListener('click', function () {
+      var val = input.value.trim();
+      try { localStorage.setItem('logos_device_name', val); } catch(e) {}
+      toast('Nombre de equipo guardado');
+    });
+  }
+})();
+
+// ── Versión instalada (Electron) — para confirmar visualmente que las
+// actualizaciones automáticas se instalaron, sin tener que abrir una terminal.
+(function () {
+  if (!window.logos || typeof window.logos.getAppVersion !== 'function') return;
+  window.logos.getAppVersion().then(function (v) {
+    $('cfg-app-version').textContent = v;
+    $('cfg-version-wrap').style.display = '';
+  }).catch(function () {});
+})();
 
 // ── Logo ─────────────────────────────────────────────────────
 $('logo-file').addEventListener('change', async (e) => {
@@ -488,12 +1355,34 @@ $('btn-probar-impresion').addEventListener('click', async () => {
 });
 
 // ── Backup ───────────────────────────────────────────────────
+async function cargarEstadoBackup() {
+  const linea = $('backup-estado-linea');
+  if (!linea) return;
+  try {
+    const res = await fetch(`${API}/backup/estado`);
+    if (!res.ok) return;
+    const estado = await res.json();
+    if (!estado.ultimo_en) {
+      linea.textContent = 'Todavía no se generó ningún backup automático.';
+      linea.style.color = estado.alerta ? '#c0392b' : 'var(--texto-secundario,#666)';
+      return;
+    }
+    const fecha = new Date(estado.ultimo_en.replace(' ', 'T')).toLocaleString('es-AR');
+    linea.textContent = estado.ultimo_ok
+      ? `Último backup: ${fecha} (OK)`
+      : `Último backup falló (${fecha}): ${estado.mensaje || ''}`;
+    linea.style.color = estado.alerta ? '#c0392b' : 'var(--texto-secundario,#666)';
+  } catch { /* no romper la pantalla si esto falla */ }
+}
+cargarEstadoBackup();
+
 $('btn-backup-ahora').addEventListener('click', async () => {
   try {
     const res = await fetch(`${API}/configuracion/backup`, { method: 'POST' });
     const data = await res.json();
     if (!res.ok) { toast(data.error || 'Error al hacer el backup', 'err'); return; }
     toast('Backup creado: ' + data.archivo, 'ok');
+    cargarEstadoBackup();
   } catch {
     toast('Error de conexión', 'err');
   }
@@ -514,9 +1403,18 @@ async function cargarCajas() {
       <td><input type="text" value="${esc(c.nombre)}" class="caja-nombre"></td>
       <td><select class="form-select caja-tipo">${opcionesTipo(c.tipo)}</select></td>
       <td><label class="check-label"><input type="checkbox" class="caja-activa" ${c.activo ? 'checked' : ''}></label></td>
-      <td><button class="btn-mini caja-guardar">Guardar</button> <button class="btn-mini danger caja-borrar">Borrar</button></td>
+      <td class="btn-cell"><button class="btn-mini caja-guardar">Guardar</button> <button class="btn-mini danger caja-borrar">Borrar</button></td>
     </tr>
   `).join('') || '<tr><td colspan="4" style="color:var(--gris3)">Sin cajas todavía.</td></tr>';
+  actualizarAvisoVenta();
+}
+
+// Aviso si ninguna caja activa es de tipo Venta (los users no podrían loguearse).
+// Se lee del DOM para reflejar también los cambios guardados fila por fila.
+function actualizarAvisoVenta() {
+  const hayVenta = [...document.querySelectorAll('#cajas-tbody tr[data-id]')].some(tr =>
+    tr.querySelector('.caja-tipo').value === 'venta' && tr.querySelector('.caja-activa').checked);
+  $('cajas-aviso-venta').style.display = hayVenta ? 'none' : '';
 }
 
 $('cajas-tbody').addEventListener('click', async (e) => {
@@ -536,6 +1434,7 @@ $('cajas-tbody').addEventListener('click', async (e) => {
     });
     if (!res.ok) { toast('Error al guardar la caja', 'err'); return; }
     toast('Caja guardada', 'ok');
+    actualizarAvisoVenta();
   }
 
   if (e.target.classList.contains('caja-borrar')) {
@@ -561,31 +1460,258 @@ $('btn-caja-agregar').addEventListener('click', async () => {
   cargarCajas();
 });
 
-// ── Usuarios ─────────────────────────────────────────────────
-function opcionesRol(actual) {
-  return ['user', 'admin'].map(r =>
-    `<option value="${r}" ${r === actual ? 'selected' : ''}>${r === 'user' ? 'User' : 'Admin'}</option>`
-  ).join('');
+// ── Terminales Posnet ────────────────────────────────────────
+let posnetTerminales = []; // [{nombre}]
+
+function renderPosnetTabla() {
+  $('posnet-tbody').innerHTML = posnetTerminales.length
+    ? posnetTerminales.map((t, i) => `
+        <tr data-idx="${i}">
+          <td><input type="text" value="${esc(t.nombre)}" class="posnet-t-nombre"></td>
+          <td><button class="btn-mini danger posnet-borrar">Borrar</button></td>
+        </tr>`).join('')
+    : '<tr><td colspan="2" style="color:var(--gris3)">Sin terminales configuradas.</td></tr>';
 }
 
+$('posnet-tbody').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-idx]');
+  if (!tr) return;
+  const idx = parseInt(tr.dataset.idx);
+  if (e.target.classList.contains('posnet-borrar')) {
+    posnetTerminales.splice(idx, 1);
+    renderPosnetTabla();
+  }
+});
+
+$('btn-posnet-agregar').addEventListener('click', () => {
+  const nombre = $('posnet-nueva-nombre').value.trim();
+  if (!nombre) { toast('Ingresá un nombre para la terminal', 'err'); return; }
+  posnetTerminales.push({ nombre });
+  $('posnet-nueva-nombre').value = '';
+  renderPosnetTabla();
+});
+
+$('btn-posnet-guardar').addEventListener('click', async () => {
+  // Leer nombres editados en la tabla antes de guardar
+  document.querySelectorAll('#posnet-tbody tr[data-idx]').forEach(tr => {
+    const idx = parseInt(tr.dataset.idx);
+    const nombre = tr.querySelector('.posnet-t-nombre')?.value.trim();
+    if (nombre && posnetTerminales[idx]) posnetTerminales[idx].nombre = nombre;
+  });
+
+  try {
+    const res = await fetch(`${API}/configuracion`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...recolectarConfig(), posnet_terminales: posnetTerminales }),
+    });
+    const d = await res.json();
+    if (!res.ok) { toast(d.error || 'Error al guardar', 'err'); return; }
+    configActual = d;
+    posnetTerminales = Array.isArray(d.posnet_terminales) ? d.posnet_terminales : [];
+    renderPosnetTabla();
+    limpiarCambios();
+    toast('Terminales guardadas', 'ok');
+  } catch { toast('Error de conexión', 'err'); }
+});
+
+// ── Usuarios ─────────────────────────────────────────────────
+// Perfil visible: 'Admin', o el nombre de la plantilla cuya matriz de
+// permisos coincide exactamente ('Vendedor'/'Encargado'), o 'Personalizado'
+// si fue afinada a mano. El rol real en la base sigue siendo user/admin.
+function perfilUsuario(u) {
+  if (u.rol === 'admin') return 'Admin';
+  const p = u.permisos || {};
+  const claves = PERMISOS_DEF.map(d => d[0]);
+  const coincide = tpl => claves.every(k => !!tpl[k] === !!p[k]);
+  if (coincide(PERM_TPL.vendedor))  return 'Vendedor';
+  if (coincide(PERM_TPL.encargado)) return 'Encargado';
+  return 'Personalizado';
+}
+function opcionesRol(u) {
+  // Para un admin, degradar con el select lo deja sin permisos (= Vendedor)
+  const etiquetaUser = u.rol === 'admin' ? 'Vendedor' : perfilUsuario(u);
+  return `<option value="user" ${u.rol === 'user' ? 'selected' : ''}>${etiquetaUser}</option>` +
+         `<option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Admin</option>`;
+}
+
+let usuariosCache = [];
 async function cargarUsuarios() {
   const res = await fetch(`${API}/usuarios/todos`);
   const usuarios = await res.json();
+  usuariosCache = usuarios;
   $('usuarios-tbody').innerHTML = usuarios.map(u => `
     <tr data-id="${u.id}">
       <td><input type="text" value="${esc(u.nombre)}" class="usuario-nombre"></td>
-      <td><select class="form-select usuario-rol">${opcionesRol(u.rol)}</select></td>
+      <td><select class="form-select usuario-rol">${opcionesRol(u)}</select></td>
+      <td>${celdaSucursales(u)}</td>
       <td><input type="text" class="usuario-pin" placeholder="(sin cambios)" inputmode="numeric"></td>
       <td><label class="check-label"><input type="checkbox" class="usuario-activo" ${u.activo ? 'checked' : ''}></label></td>
-      <td><button class="btn-mini usuario-guardar">Guardar</button> <button class="btn-mini danger usuario-borrar">Borrar</button></td>
+      <td class="btn-cell">${u.rol === 'user' ? '<button class="btn-mini usuario-permisos">Permisos</button> ' : ''}<button class="btn-mini usuario-guardar">Guardar</button> <button class="btn-mini danger usuario-borrar">Borrar</button></td>
     </tr>
-  `).join('') || '<tr><td colspan="5" style="color:var(--gris3)">Sin usuarios todavía.</td></tr>';
+  `).join('') || '<tr><td colspan="6" style="color:var(--gris3)">Sin usuarios todavía.</td></tr>';
 }
+
+// ── Sucursales por usuario: desplegable con "Todas" o un subconjunto ─────────
+function resumenSucursales(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return 'Todas';
+  if (ids.length === 1) {
+    const s = _sucursales.find(x => x.id === ids[0]);
+    return s ? s.nombre : '1 sucursal';
+  }
+  return ids.length + ' sucursales';
+}
+
+function celdaSucursales(u) {
+  if (u.rol === 'admin') return '<span class="badge ok">Todas</span>';
+  const ids = Array.isArray(u.sucursal_ids) ? u.sucursal_ids : null;
+  return `<button type="button" class="btn-mini suc-toggle">${esc(resumenSucursales(ids))} ▾</button>`;
+}
+
+async function guardarSucursalesUsuario(id, ids) {
+  const r = await fetch(`${API}/usuarios/${id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sucursal_ids: ids }),
+  });
+  if (!r.ok) { toast('Error al actualizar el acceso', 'err'); cargarUsuarios(); return; }
+  const u = usuariosCache.find(x => String(x.id) === String(id));
+  if (u) u.sucursal_ids = ids;
+  toast('Acceso actualizado', 'ok');
+}
+
+// Desplegable de sucursales: un único menú flotante en <body>
+// para evitar que transformaciones de ancestros rompan position:fixed.
+let _sucActiveToggle = null;
+let _sucActiveUid    = null;
+
+function abrirSucFloating(toggle) {
+  _sucActiveToggle = toggle;
+  _sucActiveUid    = toggle.closest('tr').dataset.id;
+  const u   = usuariosCache.find(x => String(x.id) === String(_sucActiveUid));
+  const ids = u && Array.isArray(u.sucursal_ids) ? u.sucursal_ids : null;
+  const menu = $('suc-floating');
+  menu.innerHTML =
+    `<label><input type="checkbox" class="suc-todas" ${ids === null ? 'checked' : ''}> Todas</label>` +
+    `<div class="suc-sep"></div>` +
+    _sucursales.map(s =>
+      `<label><input type="checkbox" class="suc-una" value="${s.id}" ` +
+      `${ids && ids.includes(s.id) ? 'checked' : ''} ${ids === null ? 'disabled' : ''}> ${esc(s.nombre)}</label>`
+    ).join('');
+  const r = toggle.getBoundingClientRect();
+  menu.style.top  = (r.bottom + 4) + 'px';
+  menu.style.left = r.left + 'px';
+  menu.style.display = '';
+}
+
+function ocultarSucFloating() {
+  $('suc-floating').style.display = 'none';
+  _sucActiveToggle = null;
+  _sucActiveUid    = null;
+}
+
+$('suc-floating').addEventListener('change', (e) => {
+  const menu  = $('suc-floating');
+  const todas = menu.querySelector('.suc-todas');
+  const unas  = [...menu.querySelectorAll('.suc-una')];
+  if (e.target === todas && !todas.checked) {
+    unas.forEach(c => { c.disabled = false; });
+    return;
+  }
+  const ids = todas.checked ? null : unas.filter(c => c.checked).map(c => parseInt(c.value));
+  if (ids !== null && ids.length === 0) return;
+  if (ids === null) unas.forEach(c => { c.checked = false; c.disabled = true; });
+  if (_sucActiveToggle) _sucActiveToggle.textContent = resumenSucursales(ids) + ' ▾';
+  guardarSucursalesUsuario(_sucActiveUid, ids);
+});
+
+document.addEventListener('click', (e) => {
+  const toggle = e.target.closest('.suc-toggle');
+  const menu   = $('suc-floating');
+  if (toggle) {
+    if (_sucActiveToggle === toggle) { ocultarSucFloating(); return; }
+    abrirSucFloating(toggle);
+    return;
+  }
+  if (!menu.contains(e.target)) ocultarSucFloating();
+});
+document.addEventListener('scroll', ocultarSucFloating, true);
+
+// ── Modal de permisos granulares ─────────────────────────────
+const PERMISOS_DEF = [
+  ['compras',          'Compras',                                'Cargar y anular compras a proveedores'],
+  ['importar',         'Importar',                               'Importador masivo de productos, clientes y proveedores'],
+  ['productos_editar', 'Editar productos y precios',             'Crear/editar productos, ajustar stock, listas de precio'],
+  ['costos',           'Ver costos y ganancia',                  'Costo de productos, margen, rentabilidad y ganancia del negocio'],
+  ['reportes',         'Reportes',                               'Dashboard de ventas y Libro IVA'],
+  ['cc_ver',           'Ver cuentas corrientes',                 'Saldos, deudas y vencimientos de clientes y proveedores'],
+  ['cc_cobrar',        'Registrar cobros de cuenta corriente',   'Asentar pagos/cobros de CC'],
+  ['anular',           'Anular sin clave',                       'Anular ventas y movimientos de caja sin clave de autorización'],
+  ['log',              'Ver bitácora',                           'Registro de acciones de todos los usuarios'],
+  ['cajas_todas',      'Operar todas las cajas',                 'Vender y filtrar reportes de cualquier caja, no solo la propia'],
+  ['gestionar_vendedores', 'Gestionar vendedores',               'Crear/editar vendedores y ver sus reportes y comisiones'],
+];
+const PERM_TPL = {
+  vendedor:  {},
+  encargado: { productos_editar: true, reportes: true, cc_ver: true, cc_cobrar: true, anular: true, cajas_todas: true },
+};
+let permUsuarioId = null;
+
+function abrirPermisos(usuario) {
+  permUsuarioId = usuario.id;
+  $('perm-titulo').textContent = 'Permisos — ' + usuario.nombre;
+  const actual = usuario.permisos || {};
+  $('perm-checks').innerHTML = PERMISOS_DEF.map(([k, label, desc]) => `
+    <label class="perm-item">
+      <input type="checkbox" data-perm="${k}" ${actual[k] ? 'checked' : ''}>
+      <span><b>${esc(label)}</b><small>${esc(desc)}</small></span>
+    </label>`).join('');
+  $('perm-overlay').style.display = 'flex';
+}
+
+function cerrarPermisos() { $('perm-overlay').style.display = 'none'; permUsuarioId = null; }
+
+function aplicarPlantilla(tpl) {
+  $('perm-checks').querySelectorAll('[data-perm]').forEach(chk => {
+    chk.checked = !!PERM_TPL[tpl][chk.dataset.perm];
+  });
+}
+
+$('perm-tpl-vendedor').addEventListener('click',  () => aplicarPlantilla('vendedor'));
+$('perm-tpl-encargado').addEventListener('click', () => aplicarPlantilla('encargado'));
+$('perm-cerrar').addEventListener('click',   cerrarPermisos);
+$('perm-cancelar').addEventListener('click', cerrarPermisos);
+
+$('perm-guardar').addEventListener('click', async () => {
+  const tr = $('usuarios-tbody').querySelector(`tr[data-id="${permUsuarioId}"]`);
+  if (!tr) { cerrarPermisos(); return; }
+  const permisos = {};
+  $('perm-checks').querySelectorAll('[data-perm]').forEach(chk => { permisos[chk.dataset.perm] = chk.checked; });
+  const body = {
+    nombre:   tr.querySelector('.usuario-nombre').value.trim(),
+    rol:      tr.querySelector('.usuario-rol').value,
+    activo:   tr.querySelector('.usuario-activo').checked,
+    permisos,
+  };
+  const res  = await fetch(`${API}/usuarios/${permUsuarioId}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) { toast(data.error || 'Error al guardar permisos', 'err'); return; }
+  toast('Permisos guardados. El usuario los ve completos al volver a iniciar sesión.', 'ok');
+  cerrarPermisos();
+  cargarUsuarios();
+});
 
 $('usuarios-tbody').addEventListener('click', async (e) => {
   const tr = e.target.closest('tr');
   if (!tr) return;
   const id = tr.dataset.id;
+
+  if (e.target.classList.contains('usuario-permisos')) {
+    const u = usuariosCache.find(x => String(x.id) === String(id));
+    if (u) abrirPermisos(u);
+    return;
+  }
 
   if (e.target.classList.contains('usuario-guardar')) {
     const nombre = tr.querySelector('.usuario-nombre').value.trim();
@@ -617,14 +1743,19 @@ $('usuarios-tbody').addEventListener('click', async (e) => {
 
 $('btn-usuario-agregar').addEventListener('click', async () => {
   const nombre = $('usuario-nuevo-nombre').value.trim();
-  const rol    = $('usuario-nuevo-rol').value;
+  const perfil = $('usuario-nuevo-rol').value;
   const pin    = $('usuario-nuevo-pin').value.trim();
   if (!nombre) { toast('Ingresá un nombre', 'err'); return; }
   if (!/^\d{4,6}$/.test(pin)) { toast('El PIN debe ser numérico de 4 a 6 dígitos', 'err'); return; }
+  // Vendedor/Encargado son plantillas de permisos sobre el rol 'user';
+  // el detalle fino se ajusta después con el botón Permisos.
+  const body = perfil === 'admin'
+    ? { nombre, rol: 'admin', pin }
+    : { nombre, rol: 'user', pin, permisos: PERM_TPL[perfil] || {} };
   const res = await fetch(`${API}/usuarios`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nombre, rol, pin }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok) { toast(data.error || 'Error al crear el usuario', 'err'); return; }
@@ -634,13 +1765,100 @@ $('btn-usuario-agregar').addEventListener('click', async () => {
   cargarUsuarios();
 });
 
+// ── Zona de peligro: restaurar backup ───────────────────────
+// Oculto en PC "Cliente": no tiene la base local, y "reiniciar la app" ahí
+// no reiniciaría el Servidor real (solo su propia ventana). Ver CLAUDE.md.
+(async function ocultarRestoreSiEsCliente() {
+  if (!window.logos?.getConfig) return; // navegador sin Electron: no podemos saber el rol, se deja visible
+  try {
+    const cfg = await window.logos.getConfig();
+    if (cfg?.role === 'client') $('rb-card').style.display = 'none';
+  } catch { /* no ocultar por las dudas si falla la consulta */ }
+})();
+
+async function cargarListaBackups() {
+  const sel = $('rb-archivo-select');
+  try {
+    const res = await fetch(`${API}/backup/listar`);
+    const lista = res.ok ? await res.json() : [];
+    if (!lista.length) {
+      sel.innerHTML = '<option value="">No hay backups en la carpeta configurada</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">Elegí un backup…</option>' + lista.map(b => {
+      const fecha = new Date(b.modificado.replace(' ', 'T')).toLocaleString('es-AR');
+      const mb    = (b.tamano / 1024 / 1024).toFixed(1);
+      const origenLabel = b.origen === 'secundaria' ? ' [carpeta secundaria]' : '';
+      return `<option value="${esc(b.nombre)}|${esc(b.origen)}">${esc(b.nombre)} — ${fecha} (${mb} MB)${origenLabel}</option>`;
+    }).join('');
+  } catch {
+    sel.innerHTML = '<option value="">Error al cargar backups</option>';
+  }
+}
+cargarListaBackups();
+
+function actualizarBotonRestaurar() {
+  const confOk   = $('rb-confirmacion').value.trim() === 'RESTAURAR BACKUP';
+  const origenOk = $('rb-archivo-file').files.length > 0 || $('rb-archivo-select').value !== '';
+  $('btn-restaurar-backup').disabled = !(confOk && origenOk);
+}
+$('rb-confirmacion').addEventListener('input', actualizarBotonRestaurar);
+$('rb-archivo-select').addEventListener('change', actualizarBotonRestaurar);
+$('rb-archivo-file').addEventListener('change', actualizarBotonRestaurar);
+
+$('btn-restaurar-backup').addEventListener('click', async () => {
+  const ok = await confirmarModal(
+    'Esto reemplaza TODOS los datos actuales por los del backup elegido. Se guarda un backup del estado de ahora antes de empezar, pero la restauración en sí no se puede deshacer.',
+    { titulo: 'Restaurar backup', confirmLabel: 'Restaurar', danger: true }
+  );
+  if (!ok) return;
+
+  const btn = $('btn-restaurar-backup');
+  btn.disabled = true; btn.textContent = 'Restaurando… no cierres la ventana';
+
+  const fd   = new FormData();
+  const file = $('rb-archivo-file').files[0];
+  if (file) {
+    fd.append('backup', file);
+  } else {
+    const [nombre, origen] = $('rb-archivo-select').value.split('|');
+    fd.append('archivo', nombre);
+    fd.append('origen', origen);
+  }
+  fd.append('confirmacion', $('rb-confirmacion').value.trim());
+  fd.append('clave_autorizacion', $('rb-clave').value);
+
+  try {
+    const res  = await fetch(`${API}/backup/restaurar`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      toast(data.error || 'Error al restaurar', 'err');
+      btn.disabled = false; btn.textContent = 'Restaurar backup';
+      return;
+    }
+    localStorage.removeItem('logos_sesion');
+    sessionStorage.clear();
+    if (window.logos?.restartApp) {
+      toast('Restauración completa. Reiniciando la aplicación…', 'ok');
+      setTimeout(() => window.logos.restartApp(), 1200);
+    } else {
+      toast('Restauración completa. Cerrá y volvé a abrir Logos POS en la PC Servidor para terminar.', 'ok');
+      btn.textContent = 'Listo — reiniciá la app';
+    }
+  } catch (e) {
+    toast('Error de conexión', 'err');
+    btn.disabled = false; btn.textContent = 'Restaurar backup';
+  }
+});
+
 // ── Zona de peligro: reset de fábrica ───────────────────────
 $('rf-confirmacion').addEventListener('input', () => {
   $('btn-reset-fabrica').disabled = $('rf-confirmacion').value.trim() !== 'BORRAR TODO';
 });
 
 $('btn-reset-fabrica').addEventListener('click', async () => {
-  if (!confirm('Esto borra TODOS los datos (productos, clientes, ventas, usuarios, cajas) y no se puede deshacer. ¿Confirmás?')) return;
+  const ok = await confirmarModal('Esto borra TODOS los datos (productos, clientes, ventas, usuarios, cajas) y no se puede deshacer.', { titulo: 'Restablecer de fábrica', confirmLabel: 'Borrar todo', danger: true });
+  if (!ok) return;
   const btn = $('btn-reset-fabrica');
   btn.disabled = true; btn.textContent = 'Restableciendo…';
   try {
@@ -667,13 +1885,257 @@ $('btn-reset-fabrica').addEventListener('click', async () => {
   }
 });
 
+// ── Certificado AFIP — generar CSR nuevo (renovación / primera vez) ──
+$('btn-generar-csr').addEventListener('click', async () => {
+  const btn = $('btn-generar-csr');
+  btn.disabled = true; btn.textContent = 'Generando…';
+  try {
+    const r = await fetch(`${API}/configuracion/afip-csr`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alias: $('afip-alias').value.trim() }),
+    });
+    const d = await r.json();
+    if (!r.ok) { toast(d.error || 'Error al generar el CSR', 'err'); return; }
+
+    // sessionStorage: sobrevive un F5, se pierde si cierran la pestaña — si
+    // se pierde, el costo es solo volver a generar y subir a ARCA de nuevo.
+    sessionStorage.setItem('afip_key_pendiente', d.key);
+    const blob = new Blob([d.csr], { type: 'application/pkcs10' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'logos_certificado.csr';
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    toast('CSR descargado. Subilo a ARCA y volvé con el certificado firmado.', 'ok');
+    $('afip-subir-firmado-grupo').style.display = '';
+  } catch { toast('Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Generar clave y CSR nuevo'; }
+});
+
+$('btn-subir-firmado').addEventListener('click', async () => {
+  const file = $('afip-cert-firmado').files[0];
+  const key  = sessionStorage.getItem('afip_key_pendiente');
+  if (!file) { toast('Seleccioná el certificado firmado', 'err'); return; }
+  if (!key)  { toast('Se perdió la clave generada (¿recargaste la página?). Generá el CSR de nuevo.', 'err'); return; }
+
+  const fd = new FormData();
+  fd.append('cert_pem', await file.text());
+  fd.append('key_pem', key);
+  fd.append('entorno', $('afip-entorno').value);
+  const btn = $('btn-subir-firmado');
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const res  = await fetch(`${API}/configuracion/cert-afip`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || 'Error al guardar el certificado', 'err'); return; }
+    sessionStorage.removeItem('afip_key_pendiente');
+    toast(`Certificado guardado — ${data.entorno === 'produccion' ? 'Producción' : 'Homologación'}`, 'ok');
+    $('afip-cert-firmado').value = '';
+    $('afip-subir-firmado-grupo').style.display = 'none';
+    await cargarConfig();
+  } catch { toast('Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Guardar certificado'; }
+});
+
+// ── Certificado AFIP — .p12 manual (opción avanzada) ─────────
+$('btn-subir-cert').addEventListener('click', async () => {
+  const file    = $('afip-cert-file').files[0];
+  const pass    = $('afip-cert-pass').value;
+  const entorno = $('afip-entorno').value;
+  if (!file) { toast('Seleccioná un archivo .p12', 'err'); return; }
+  const fd = new FormData();
+  fd.append('cert_p12', file);
+  fd.append('cert_pass', pass);
+  fd.append('entorno', entorno);
+  const btn = $('btn-subir-cert');
+  btn.disabled = true; btn.textContent = 'Cargando…';
+  try {
+    const res  = await fetch(`${API}/configuracion/cert-afip`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || 'Error al cargar el certificado', 'err'); return; }
+    toast(`Certificado guardado — ${data.entorno === 'produccion' ? 'Producción' : 'Homologación'}`, 'ok');
+    $('afip-cert-file').value = '';
+    $('afip-cert-pass').value = '';
+    await cargarConfig();
+  } catch { toast('Error de conexión', 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Guardar certificado'; }
+});
+
 // ── Init ─────────────────────────────────────────────────────
+// (usuarios se renderiza desde cargarSucursales, que necesita cargarse antes)
 (async () => {
   await cargarConfig();
   await cargarImpresoras();
   await cargarCajas();
-  await cargarUsuarios();
 })();
+
+// ── Sucursales y Depósitos — card con sub-tabs ────────────
+let _sucursales  = [];
+let _sucActivaId = null; // id de la sucursal activa en los sub-tabs (null = nueva)
+let _sucActualId = null; // alias para el modal de depósito
+
+function renderSucTabs() {
+  const container = $('suc-tabs');
+  const tabs = _sucursales.map(s =>
+    `<button class="suc-tab${s.id === _sucActivaId ? ' activo' : ''}" data-id="${s.id}">${esc(s.nombre)}</button>`
+  ).join('');
+  const nueva = _sucActivaId === null
+    ? `<button class="suc-tab activo">Nueva sucursal</button>` : '';
+  container.innerHTML = tabs + nueva +
+    `<button class="suc-tab-add" id="btn-nueva-sucursal" title="Agregar sucursal">+</button>`;
+
+  container.querySelectorAll('.suc-tab[data-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      _sucActivaId = parseInt(btn.dataset.id);
+      _sucActualId = _sucActivaId;
+      renderSucTabs();
+      renderSucPanel(_sucursales.find(s => s.id === _sucActivaId));
+    });
+  });
+  $('btn-nueva-sucursal').onclick = () => {
+    _sucActivaId = null;
+    _sucActualId = null;
+    renderSucTabs();
+    renderSucPanelNueva();
+  };
+}
+
+function camposSucForm(s) {
+  const v = k => esc(s?.[k] || '');
+  return `
+    <div class="suc-form-grid">
+      <div class="form-group"><label>Nombre *</label><input id="suc-f-nombre" type="text" class="form-input" value="${v('nombre')}" placeholder="Ej: Casa Central"></div>
+      <div class="form-group"><label>Nombre fantasía</label><input id="suc-f-fantasia" type="text" class="form-input" value="${v('nombre_fantasia')}"></div>
+      <div class="form-group"><label>Domicilio</label><input id="suc-f-domicilio" type="text" class="form-input" value="${v('domicilio')}"></div>
+      <div class="form-group"><label>Teléfono</label><input id="suc-f-telefono" type="text" class="form-input" value="${v('telefono')}"></div>
+      <div class="form-group"><label>Email</label><input id="suc-f-email" type="email" class="form-input" value="${v('email')}"></div>
+      <div class="form-group"><label>Punto de venta AFIP (override)</label><input id="suc-f-pto" type="number" class="form-input" value="${v('punto_venta')}" placeholder="Dejar vacío para el global"></div>
+    </div>
+    <div class="suc-form-footer">
+      <label><input id="suc-f-activo" type="checkbox" ${s === null || s.activo ? 'checked' : ''}> Activa</label>
+      <button class="btn-accion" onclick="guardarSucursal()">Guardar sucursal</button>
+    </div>`;
+}
+
+function renderSucPanel(s) {
+  _sucActualId = s.id;
+  $('suc-panel').innerHTML = camposSucForm(s) + `
+    <div class="suc-dep-header">
+      <span class="suc-dep-titulo">Depósitos</span>
+      <button class="btn-accion" onclick="abrirModalDeposito()">+ Nuevo depósito</button>
+    </div>
+    <table class="tabla">
+      <thead><tr><th>#</th><th>Nombre</th><th>Descripción</th><th>Principal</th><th>Activo</th><th></th></tr></thead>
+      <tbody id="body-deps"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody>
+    </table>`;
+  cargarDepositos(s.id);
+}
+
+function renderSucPanelNueva() {
+  $('suc-panel').innerHTML = camposSucForm(null);
+}
+
+async function cargarDepositos(sucursal_id) {
+  const data = await apiFetch(`${API}/sucursales/depositos?sucursal_id=${sucursal_id}`);
+  const tbody = $('body-deps');
+  if (!tbody) return;
+  if (!data || !data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">Sin depósitos — agregá el primero</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(d => `
+    <tr>
+      <td>${d.id}</td>
+      <td>${esc(d.nombre)}</td>
+      <td>${esc(d.descripcion||'—')}</td>
+      <td>${d.es_principal
+        ? '<span class="badge ok">Principal</span>'
+        : `<button class="btn-mini" onclick="setPrincipal(${d.id})">Establecer</button>`}</td>
+      <td><span class="badge ${d.activo?'ok':'warn'}">${d.activo?'Sí':'No'}</span></td>
+      <td class="acciones"><button class="btn-mini" onclick="editarDeposito(${d.id},'${esc(d.nombre).replace(/'/g,'&#39;')}','${esc(d.descripcion||'').replace(/'/g,'&#39;')}',${d.activo?1:0})">Editar</button></td>
+    </tr>`).join('');
+}
+
+async function setPrincipal(deposito_id) {
+  await apiFetch(`${API}/sucursales/deposito/${deposito_id}`, { method:'PUT', body: JSON.stringify({ es_principal: true }) });
+  if (_sucActualId) cargarDepositos(_sucActualId);
+  toast('Depósito principal actualizado');
+}
+
+async function guardarSucursal() {
+  const body = {
+    nombre:          $('suc-f-nombre').value.trim(),
+    nombre_fantasia: $('suc-f-fantasia').value.trim()  || null,
+    domicilio:       $('suc-f-domicilio').value.trim() || null,
+    telefono:        $('suc-f-telefono').value.trim()  || null,
+    email:           $('suc-f-email').value.trim()     || null,
+    punto_venta:     $('suc-f-pto').value              || null,
+    activo:          $('suc-f-activo').checked,
+  };
+  if (!body.nombre) { toast('El nombre de la sucursal es requerido', 'err'); return; }
+  const url    = _sucActivaId ? `${API}/sucursales/${_sucActivaId}` : `${API}/sucursales`;
+  const method = _sucActivaId ? 'PUT' : 'POST';
+  const r = await apiFetch(url, { method, body: JSON.stringify(body) });
+  if (!r) return;
+  const nuevoId = _sucActivaId || r.id;
+  _sucActivaId = nuevoId;
+  _sucActualId = nuevoId;
+  await cargarSucursales();
+  toast('Sucursal guardada');
+}
+
+async function cargarSucursales() {
+  const data = await apiFetch(`${API}/sucursales?todas=1`);
+  _sucursales = data || [];
+  if (!_sucursales.find(s => s.id === _sucActivaId)) {
+    _sucActivaId = _sucursales[0]?.id ?? null;
+    _sucActualId = _sucActivaId;
+  }
+  renderSucTabs();
+  const activa = _sucursales.find(s => s.id === _sucActivaId);
+  if (activa) renderSucPanel(activa);
+  else renderSucPanelNueva();
+  await cargarUsuarios();
+}
+
+// Modal Depósito
+let _editDepId = null;
+function abrirModalDeposito(dep = null) {
+  _editDepId = dep ? dep.id : null;
+  $('md-titulo').textContent    = dep ? 'Editar depósito' : 'Nuevo depósito';
+  $('md-nombre').value          = dep?.nombre || '';
+  $('md-descripcion').value     = dep?.descripcion || '';
+  $('md-activo').checked        = dep ? !!dep.activo : true;
+  $('modal-deposito').style.display = 'flex';
+}
+function editarDeposito(id, nombre, descripcion, activo) {
+  abrirModalDeposito({ id, nombre, descripcion, activo });
+}
+$('md-cerrar').onclick   = () => $('modal-deposito').style.display = 'none';
+$('md-cancelar').onclick = () => $('modal-deposito').style.display = 'none';
+$('md-guardar').onclick  = async () => {
+  const body = {
+    nombre:      $('md-nombre').value.trim(),
+    descripcion: $('md-descripcion').value.trim() || null,
+    activo:      $('md-activo').checked,
+    sucursal_id: _sucActualId,
+  };
+  if (!body.nombre) { toast('El nombre del depósito es requerido', 'err'); return; }
+  const url    = _editDepId ? `${API}/sucursales/deposito/${_editDepId}` : `${API}/sucursales/deposito`;
+  const method = _editDepId ? 'PUT' : 'POST';
+  await apiFetch(url, { method, body: JSON.stringify(body) });
+  $('modal-deposito').style.display = 'none';
+  if (_sucActualId) cargarDepositos(_sucActualId);
+  toast('Depósito guardado');
+};
+
+cargarSucursales();
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.tab === 'negocio') cargarSucursales();
+  });
+});
 </script>
 
 </body>

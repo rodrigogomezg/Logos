@@ -1,0 +1,33 @@
+# Config específica de cada instalación (contiene la contraseña de la base)
+api/config/db.local.php
+
+# Archivos generados en runtime
+api/logs/*.log
+uploads/*
+!uploads/.htaccess
+install/backups/
+
+# Archivos de caché generados por librerías (Dompdf, etc.)
+vendor/dompdf/dompdf/lib/fonts/*.afm.json
+vendor/dompdf/dompdf/lib/fonts/*.ufm.json
+
+# Artefactos del entorno de desarrollo
+.impeccable/
+pos/.impeccable/
+.claude/
+.agents/
+PRODUCT.md
+reglas_de.txt
+
+# Composer installer artifacts (no forman parte del proyecto)
+composer.phar
+composer-setup.php
+
+# Credenciales y secretos para publicar actualizaciones (nunca commitear)
+tauri-shell/.env.publish
+
+# Resto de electron/ (app Electron retirada, ver CLAUDE.md 14/08/2026) —
+# solo queda un build artifact viejo que un antivirus tenía trabado al
+# momento de borrar la carpeta; esto evita que se vuelva a colar a git
+# mientras no se pueda terminar de eliminar a mano.
+electron/
